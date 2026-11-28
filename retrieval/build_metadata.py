@@ -7,7 +7,9 @@ Mỗi ảnh giữ đúng 3 trường engine SLM của Nam đọc (nhánh add_par
   danh_sach_nguoi     list[str], mỗi người một câu tiếng Việt: trang phục + hành động + vị trí
   vat_the_trang_thai  list[str], tiếng Việt: vùng cố định của bếp, trạng thái vùng, vật thể
 Thêm các trường có cấu trúc, và `goc` = nguyên bản ghi castle_dataset.jsonl, để không mất thông tin nào:
-  so_nguoi_thay, ten_nguoi, nguoi[], vat_the[], trang_thai_vung[], caption, mo_ta_thay, thay, goc
+  anh, gio, so_nguoi_thay, ten_nguoi, nguoi[], vat_the[], trang_thai_vung[], do_vat_theo_vung[], caption, mo_ta_thay, thay, goc
+Mỗi người trong nguoi[] có đủ nhãn kèm nguồn (người duyệt / mô hình / VLM) và độ tin. Mô tả từng trường:
+metadata/METADATA_FIELDS.md.
 """
 from __future__ import annotations
 
@@ -62,6 +64,27 @@ def person_sentence(p: dict) -> str:
     return ", ".join(parts)
 
 
+def person_record(p: dict) -> dict:
+    """Một người: các trường gọn kiểu của Nam (id, ten, gioi_tinh, mo_ta, hanh_dong, vi_tri, box) và mọi nhãn còn lại kèm nguồn."""
+    ident, action, attrs, outfit = p.get("identity") or {}, p.get("action") or {}, p.get("attributes") or {}, p.get("outfit") or {}
+    predicted = ident.get("predicted") or {}
+    return {
+        "id": p["id"], "ten": ident.get("name"),
+        "gioi_tinh": outfit.get("gender") or attrs.get("gender"),
+        "mo_ta": outfit.get("description"),
+        "hanh_dong": action.get("label_vi"), "vi_tri": p.get("zone_vi"), "box": p["box"],
+        "nguon_box": p.get("source", "detector"), "diem_do": p.get("score"), "vung": p.get("zone"),
+        "hanh_dong_en": action.get("label"), "nguon_hanh_dong": action.get("source"), "hanh_dong_tu_go": bool(action.get("custom")),
+        "hanh_dong_vlm": action.get("machine_label"),
+        "nguon_ten": ident.get("source"), "ten_du_doan": predicted.get("name"), "xac_suat_ten": predicted.get("prob"),
+        "ten_theo_vet": bool(predicted.get("track")), "cum": ident.get("cluster"),
+        "ngoai_hinh": {k: v for k, v in attrs.items() if k not in ("holding", "view")} or None,
+        "nguon_ngoai_hinh": p.get("attributes_source"),
+        "dang_cam": attrs.get("holding"), "huong": attrs.get("view"),
+        "ghi_chu_trang_phuc": outfit.get("note"),
+    }
+
+
 def convert(r: dict, caption: str | None = None, teacher: dict | None = None) -> dict:
     objects = Counter(o["label"] for o in r["objects"])
     rois = [(k, v) for k, v in r["rois"].items() if v.get("state")]
@@ -70,18 +93,20 @@ def convert(r: dict, caption: str | None = None, teacher: dict | None = None) ->
     vat_the += [OBJECT_VI.get(label, label) for label in objects]
     teacher = teacher or {}
     return {
+        "anh": r["image_id"],
+        "gio": r.get("hour") or r["image_id"].split("_")[0],
         "so_nguoi": int(r["num_people"]),
         "danh_sach_nguoi": [person_sentence(p) for p in r["people"]],
         "vat_the_trang_thai": list(dict.fromkeys(vat_the)),        # bỏ trùng, giữ thứ tự
         "so_nguoi_thay": teacher.get("so_nguoi"),
         "ten_nguoi": [n for n in ((p.get("identity") or {}).get("name") for p in r["people"]) if n],
-        "nguoi": [{"id": p["id"], "ten": (p.get("identity") or {}).get("name"),
-                   "gioi_tinh": (p.get("outfit") or {}).get("gender") or (p.get("attributes") or {}).get("gender"),
-                   "mo_ta": (p.get("outfit") or {}).get("description"),
-                   "hanh_dong": (p.get("action") or {}).get("label_vi"), "vi_tri": p.get("zone_vi"), "box": p["box"]}
-                  for p in r["people"]],
+        "nguoi": [person_record(p) for p in r["people"]],
         "vat_the": [{"ten": OBJECT_VI.get(k, k), "ten_en": k, "so_luong": n} for k, n in objects.most_common()],
-        "trang_thai_vung": [{"vung": v["name_vi"], "trang_thai": v["state"].get("label_vi")} for _, v in rois],
+        "trang_thai_vung": [{"vung": v["name_vi"], "trang_thai": v["state"].get("label_vi"), "vung_ma": k, "trang_thai_en": v["state"].get("label"),
+                             "nguon": v["state"].get("source"), "tu_go": bool(v["state"].get("custom")), "thay_doi": v.get("changed"),
+                             "chuyen_dong": v.get("motion")} for k, v in rois],
+        "do_vat_theo_vung": [{"vung": name, "do_vat": reg.get("items", []), "co_box": sorted({b["label"] for b in reg.get("boxes", [])}),
+                              "nguon": reg.get("source"), "tu_anh": reg.get("from")} for name, reg in (r.get("region_objects") or {}).items()],
         "caption": caption,
         "mo_ta_thay": teacher.get("description"),
         "thay": teacher.get("row"),

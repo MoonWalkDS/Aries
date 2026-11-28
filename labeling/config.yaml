@@ -160,6 +160,8 @@ enrich:
   actions:                           # `enrich actions`: gộp VLM + SigLIP + vùng + trạng thái vùng + câu mô tả của thầy
     teacher_metadata: ../data/dataset/raw/teacher_metadata.csv
     min_human: 50                    # cần ít nhất N nhãn hành động người duyệt mới học
+    on_merge: true                   # `enrich merge` (nút Gộp dữ liệu) học lại mô hình hành động trước khi gộp
+    embed_c: 100.0                   # C của bộ phân loại trên embedding SigLIP crop (đặc trưng embed_clf). Đo chéo trên box máy dò: C=1 0,517 / 10 0,570 / 30 0,586 / 100 0,595 / 300 0,577 (không có đặc trưng: 0,487)
     override_gap: 2.0                # merge thay nhãn máy khi điểm gộp hơn nhãn VLM > N. Đo (145 nhãn): đổi 56, gộp đúng 25 / VLM đúng 3; tổng 51,0% (VLM 35,9%)
   attrs:                             # `pipeline --steps attrs`: VLM mô tả ngoại hình từng crop người
     min_box_height: 160              # px ảnh gốc; người thấp hơn (xa, bị cắt) bỏ qua. 160 -> khoảng 9.000 / 12.819 crop

@@ -149,6 +149,14 @@ def stage_enrich(ctx: Context) -> None:
 
         result = run_actions(ctx.cfg, data_dir, ctx.jsons_dir)
     else:
+        if ctx.cfg["enrich"]["actions"].get("on_merge"):
+            # học lại mô hình hành động từ nhãn người duyệt mới nhất trước khi gộp; lỗi thì vẫn gộp với dự đoán cũ
+            from modules.action_fuse import run_actions
+
+            try:
+                ctx.log.info("enrich actions (trước khi gộp): %s", run_actions(ctx.cfg, data_dir, ctx.jsons_dir))
+            except Exception as exc:  # noqa: BLE001
+                ctx.log.warning("enrich actions lỗi, gộp với dự đoán hành động cũ: %s", exc)
         result = enrich.run_merge(ctx.cfg, data_dir, ctx.jsons_dir, ctx.images_dir)
     ctx.log.info("enrich %s: %s", ctx.args.action, result)
 

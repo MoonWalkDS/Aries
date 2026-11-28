@@ -9,6 +9,9 @@ const { beforeWrite } = require('./journal');
 const HARD_LIMIT = 300;   // hàng "khó trước": đủ cho một lượt duyệt, chạy lại enrich identities rồi duyệt tiếp
 // Hàng "hành động lệch vùng": hành động gắn với một chỗ mà người lại đứng vùng khác thì nhiều khả năng nhãn sai
 // (soát 8 ca "mở tủ lạnh" lệch vùng: 7 ca nhãn sai). Không có "vứt rác": zone trash nằm trọn trong zone fridge nên gần như không ai được gán.
+// Hàng "Nghi sai" chỉ lấy ca mô hình gộp chắc hơn nhãn máy ít nhất chừng này (= enrich.actions.override_gap trong
+// config.yaml: chính các ca `enrich merge` sẽ thay). Duyệt 234 ca ngày 28/11: gap >= 2 đề xuất đúng 72%, gap < 2 chỉ 34%.
+const SUSPECT_GAP = 2.0;
 const ACTION_ZONE = { 'opening the refrigerator': 'fridge', 'washing dishes': 'sink', 'cooking at the stove': 'stove', 'making a hot drink': 'coffee_corner' };
 
 const BASELINE_PREFIX = 'bg-'; // modules/enrich.py:43
@@ -399,7 +402,7 @@ class Store {
       const pred = this.actionPred[p.id];
       const hint = this.teacherHints[p.id];
       if (by.teacher) { if (hint?.label !== by.teacher || st?.source === 'human' || rejected.includes(hint.label)) continue; }
-      else if (by.suspect) { if (!st || st.source === 'human' || !pred || pred.label === st.label || rejected.includes(pred.label)) continue; }
+      else if (by.suspect) { if (!st || st.source === 'human' || !pred || pred.label === st.label || !(pred.gap >= SUSPECT_GAP) || rejected.includes(pred.label)) continue; }
       else if (by.recheck) { if (st?.source === 'human' || !rejected.length) continue; }
       else if (!st || st.source === 'human') continue;
       else if (by.conflict) { if (!ACTION_ZONE[st.label] || p.zone === ACTION_ZONE[st.label]) continue; }
@@ -423,7 +426,7 @@ class Store {
       pending[st.label] = (pending[st.label] || 0) + 1;
       if (ACTION_ZONE[st.label] && p.zone !== ACTION_ZONE[st.label]) conflict++;
       const pred = this.actionPred[p.id];
-      if (pred && pred.label !== st.label && !(this.profiles.people?.rejected[p.id] || []).includes(pred.label)) suspect++;
+      if (pred && pred.label !== st.label && pred.gap >= SUSPECT_GAP && !(this.profiles.people?.rejected[p.id] || []).includes(pred.label)) suspect++;
     }
     return { pending, human, recheck, conflict, suspect, teacher, classes: this.profiles.people?.classes || [] };
   }

@@ -154,7 +154,7 @@ enrich:
     seed: 0
     # Học tên từ crop đã đặt tên (logistic regression trên SigLIP), chạy trong `enrich merge`.
     min_examples: 20                 # một tên cần ít nhất N crop có tên mới được học
-    c: 10.0                          # 1.0 -> 10.0: đúng 0,908 -> 0,943 khi bỏ hẳn từng giờ ra kiểm tra (7.272 crop tên tay, 2026-11-19)
+    c: 30.0                          # bỏ hẳn từng giờ ra kiểm tra, 12.476 crop tên tay (2026-11-28): C=3 đúng 0,924 / 10 0,935 / 30 0,938 / 100 0,938; crop prob>=0.6: C=10 đúng 0,979 phủ 0,869, C=30 đúng 0,975 phủ 0,909
     min_prob: 0.60                   # dưới ngưỡng này giữ tên của cụm (hoặc để trống) thay vì tên mô hình đoán
     track: {max_gap: 21, min_iou: 0.5, min_cos: 0.85}   # crop dưới min_prob lấy tên theo vệt qua ảnh liền kề; null = tắt
   actions:                           # `enrich actions`: gộp VLM + SigLIP + vùng + trạng thái vùng + câu mô tả của thầy

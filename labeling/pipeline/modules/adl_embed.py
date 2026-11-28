@@ -110,6 +110,23 @@ def combine(global_emb: np.ndarray, focus_emb: np.ndarray, focus_weight: float) 
 
 
 # --------------------------------------------------------------------------- mã hoá
+def _load_on_gpu(open_clip: Any, model: str, pretrained: str) -> tuple[Any, Any]:
+    """Dựng model thẳng trên GPU rồi chép trọng số (đọc vào RAM trước) sang. open_clip.create_model_and_transforms dựng
+    model trên CPU rồi mới đọc file 4,5 GB, và trên máy 12 GB RAM bước đó làm Python sập (access violation, 28/11)."""
+    from safetensors.torch import load_file
+
+    cfg = open_clip.get_pretrained_cfg(model, pretrained)
+    path = open_clip.download_pretrained(cfg)
+    weights = load_file(path, device="cpu") if str(path).endswith(".safetensors") else __import__("torch").load(path, map_location="cpu", weights_only=True)
+    net = open_clip.create_model(model, pretrained=None, device="cuda")
+    net.load_state_dict(weights)
+    del weights
+    size = net.visual.image_size
+    preprocess = open_clip.image_transform(size, is_train=False, mean=cfg.get("mean"), std=cfg.get("std"),
+                                           interpolation=cfg.get("interpolation", "bicubic"), resize_mode=cfg.get("resize_mode", "shortest"))
+    return net, preprocess
+
+
 class ClipImageEncoder:
     """Mã hoá ảnh bằng open_clip; dùng GPU và nửa độ chính xác khi có."""
 
@@ -119,7 +136,10 @@ class ClipImageEncoder:
 
         self._torch = torch
         self.device = ("cuda" if torch.cuda.is_available() else "cpu") if device == "auto" else device
-        self.model, _, self.preprocess = open_clip.create_model_and_transforms(model, pretrained=pretrained, device=self.device)
+        if self.device == "cuda":
+            self.model, self.preprocess = _load_on_gpu(open_clip, model, pretrained)
+        else:
+            self.model, _, self.preprocess = open_clip.create_model_and_transforms(model, pretrained=pretrained, device=self.device)
         self.model.eval()
         self.half = self.device == "cuda"
         if self.half:

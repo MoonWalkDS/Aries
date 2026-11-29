@@ -8,6 +8,7 @@ from collections import Counter
 from functools import lru_cache
 
 import numpy as np
+from scipy.optimize import linear_sum_assignment
 
 from common import remove_accents
 
@@ -50,11 +51,29 @@ def _permutations(num_columns: int, num_rows: int) -> np.ndarray:
     return np.array(list(itertools.permutations(range(num_columns), num_rows)), dtype=np.int16).reshape(-1, num_rows)
 
 
+def _best_large_assignment(table: np.ndarray) -> list[int]:
+    """Giữ thứ tự ưu tiên cột khi nhiều phương án đạt cùng điểm tối đa."""
+    available = list(range(table.shape[1]))
+    chosen = []
+    for row in range(len(table)):
+        best_column, best_score = available[0], -math.inf
+        for column in available:
+            remaining = [option for option in available if option != column]
+            suffix = table[row + 1:, remaining]
+            rows, columns = linear_sum_assignment(suffix, maximize=True)
+            total = math.fsum([table[row, column], *suffix[rows, columns]])
+            if total > best_score:
+                best_column, best_score = column, total
+        chosen.append(best_column)
+        available.remove(best_column)
+    return chosen
+
+
 def assign_one_to_one(scores: np.ndarray, unmatched_score: float, candidates_per_clause: int = 3) -> tuple[float, list[int | None]]:
     """Ghép mỗi cụm (hàng) với một người (cột) khác nhau sao cho tổng điểm cao nhất.
 
     Cụm không có người để ghép nhận `unmatched_score`. Mỗi cụm chỉ xét `candidates_per_clause` người khớp nhất
-    (≤ 4 cụm × 3 = 12 cột), nên vét cạn mọi hoán vị vẫn nhanh. Trả (tổng điểm, chỉ số người cho từng cụm hoặc None).
+    trước khi giải bài toán ghép. Trả (tổng điểm, chỉ số người cho từng cụm hoặc None).
     """
     num_clauses = scores.shape[0]
     if num_clauses == 0:
@@ -62,7 +81,10 @@ def assign_one_to_one(scores: np.ndarray, unmatched_score: float, candidates_per
     candidates = sorted({int(j) for row in scores for j in np.argsort(-row)[:candidates_per_clause]})
     # thêm num_clauses cột "không có ai", mỗi cột dùng được một lần
     table = np.hstack([scores[:, candidates], np.full((num_clauses, num_clauses), unmatched_score)])
-    permutations = _permutations(table.shape[1], num_clauses)
-    totals = table[np.arange(num_clauses), permutations].sum(1)
-    best = permutations[int(totals.argmax())]
-    return float(totals.max()), [candidates[j] if j < len(candidates) else None for j in best]
+    rows = np.arange(num_clauses)
+    if math.perm(table.shape[1], num_clauses) <= 500_000:
+        permutations = _permutations(table.shape[1], num_clauses)
+        best = permutations[int(table[rows, permutations].sum(1).argmax())]
+    else:
+        best = _best_large_assignment(table)
+    return float(table[rows, best].sum()), [candidates[j] if j < len(candidates) else None for j in best]

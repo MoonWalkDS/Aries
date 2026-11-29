@@ -7,6 +7,7 @@ Chỉ dùng luật, không gọi LLM lúc truy vấn: câu mở đầu bằng ch
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from common import find_names, remove_accents, split_sentences
 
@@ -17,10 +18,14 @@ _PLURAL_SUBJECT = re.compile(rf"^(?:(?:co|chi co)\s+)?{_NUMBER}\s+{_PERSON_NOUN}
 _SINGLE_SUBJECT = re.compile(rf"^(?:(?:co|chi co)\s+)?(?:mot\s+)?(?:nguoi (?:kia|con lai|thu \w+|khac nua)\b|{_PERSON_NOUN}\b)")
 _CONTINUES_PREVIOUS = re.compile(r"^(?:anh|co|ong|ba|chi|cau)\s+(?:ay|ta)\b|^(?:nguoi nay|nguoi do|ao|quan|phan|toc|mu|non|kinh|giay|tay|ho)\b")
 _OTHER_PEOPLE = re.compile(r"^(?:nhung|cac|moi)?\s*nguoi\s+(?:khac|con lai|xung quanh)\b|^moi nguoi\b")
-_LOCATION_PREFIX = re.compile(rf"^(?:phia|o|ben|gan|canh|tren|trong|sau|truoc)\b[^,]{{0,40}}?\bco\s+(?={_NUMBER}\s+nguoi\b)")
-_ONLY_ONE_PERSON = re.compile(r"^chi (?:co )?mot nguoi\b")
+_LOCATION_PREFIX = re.compile(
+    rf"^(?:phia|o|ben|gan|canh|tren|trong|sau|truoc)\b[^,]{{0,40}}?\b"
+    rf"(?:co\s+(?={_NUMBER}\s+nguoi\b)|la\s+(?=(?:{_NUMBER}\s+)?(?:nguoi|dan ong|phu nu)\b))"
+)
+_ONLY_ONE_PERSON = re.compile(r"^chi (?:co )?mot (?:nguoi\b|minh\b)")
 _NOBODY_ELSE = re.compile(r"^(?:trong bep )?khong (?:co )?(?:ai|nguoi nao) khac\b")
 _COUNT_IN_SENTENCE = re.compile(rf"(?<!\w)co\s+{_NUMBER}\s+nguoi\b")                          # "ảnh bếp có 3 người" giữa câu
+_TOTAL_WITH_HIDDEN = re.compile(rf"(?<!\w)co\s+{_NUMBER}\s+nguoi[^.]{{0,40}}?va\s+{_NUMBER}\s+nguoi\s+bi\s+che")  # "có 3 người rõ và 2 người bị che" = tổng 5
 _ZERO_PEOPLE = re.compile(r"(?<!\w)(?:co 0 nguoi|0 nguoi|khong co (?:ai|mot ai|nguoi nao|nguoi|bong nguoi)|khong (?:mot )?bong nguoi"
                           r"|vang (?:nguoi|ve|tanh)|khong nguoi)(?! khac| nao khac)(?!\w)")
 _PHOTO_WORDS = ("ảnh", "bức", "hình", "tấm", "khung", "cảnh", "căn", "bếp")   # "Ảnh bếp…" bỏ dấu thành "anh bep", không phải "anh"
@@ -53,7 +58,7 @@ def _is_photo_subject(text: str) -> bool:
 def _starts_with_person(text: str, known_names: list[str]) -> bool:
     if _is_photo_subject(text):
         return False
-    plain = remove_accents(text).strip()
+    plain = _LOCATION_PREFIX.sub("", remove_accents(text).strip())
     return bool(_SINGLE_SUBJECT.match(plain)) or any(plain.startswith(remove_accents(n)) for n in known_names)
 
 
@@ -78,12 +83,21 @@ def parse_query(text: str, known_names: list[str]) -> dict:
               "people": [], "group": None, "scene": []}
     plural_gender, plural_text, total_is_exact = None, None, False
     for sentence_index, sentence in enumerate(sentences):
+        # Tổng "3 người rõ và 2 người bị che" phải đếm trước khi tách câu theo "và",
+        # nếu không mỗi vế sẽ được đọc thành một nhóm riêng và tổng số người sai.
+        if parsed["count"] is None and (hidden := _TOTAL_WITH_HIDDEN.search(remove_accents(sentence))):
+            parsed["count"] = _to_number(hidden.group(1)) + _to_number(hidden.group(2))
         for clause in _split_clauses(sentence, known_names):
-            plain = _LOCATION_PREFIX.sub("", remove_accents(clause).strip())   # "phía sau có một người…" -> "một người…"
+            subject = unicodedata.normalize("NFC", clause).strip()
+            plain = remove_accents(subject)
+            if location := _LOCATION_PREFIX.match(plain):
+                subject, plain = subject[location.end():], plain[location.end():]
             if _ZERO_PEOPLE.search(plain) and not _NOBODY_ELSE.match(plain):
                 parsed["count"] = 0
                 parsed["scene"].append(clause)
                 continue
+            if parsed["count"] is None and (hidden := _TOTAL_WITH_HIDDEN.search(plain)):
+                parsed["count"] = _to_number(hidden.group(1)) + _to_number(hidden.group(2))
             plural = _PLURAL_SUBJECT.match(plain)
             if not plural and parsed["count"] is None and not _starts_with_person(clause, known_names) and (in_sentence := _COUNT_IN_SENTENCE.search(plain)):
                 parsed["count"] = _to_number(in_sentence.group(1))
@@ -91,7 +105,7 @@ def parse_query(text: str, known_names: list[str]) -> dict:
                 continue
             plural_count = _to_number(plural.group(1)) if plural else 0
             if plural_count >= 2 and sentence_index == 0 and not parsed["people"]:   # câu mở đầu "Hai người đàn ông…" = tổng số người
-                parsed["count"], plural_gender, plural_text = plural_count, detect_gender(clause), clause
+                parsed["count"], plural_gender, plural_text = plural_count, detect_gender(subject), clause
                 parsed["scene"].append(clause)
             elif plural_count >= 2:                                                # "phía xa có ba người…" = n người nữa
                 parsed["group"] = {"text": clause, "n": plural_count}
@@ -100,7 +114,7 @@ def parse_query(text: str, known_names: list[str]) -> dict:
                     total_is_exact = True
                 else:
                     parsed["count"] = 1
-                    parsed["people"].append({"text": clause, "gender": detect_gender(clause), "name": None})
+                    parsed["people"].append({"text": clause, "gender": detect_gender(subject), "name": None})
             elif _NOBODY_ELSE.match(plain):
                 total_is_exact = True
             elif _OTHER_PEOPLE.match(plain):
@@ -109,7 +123,7 @@ def parse_query(text: str, known_names: list[str]) -> dict:
             elif _CONTINUES_PREVIOUS.match(plain) and parsed["people"]:
                 parsed["people"][-1]["text"] += f" {clause}"
             elif (_starts_with_person(plain, known_names) and not _is_photo_subject(clause)) or _CONTINUES_PREVIOUS.match(plain):
-                parsed["people"].append({"text": clause, "gender": detect_gender(clause) or plural_gender, "name": None})
+                parsed["people"].append({"text": clause, "gender": detect_gender(subject) or plural_gender, "name": None})
             else:
                 parsed["scene"].append(clause)
     if plural_text:

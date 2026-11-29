@@ -18,7 +18,8 @@ from pathlib import Path
 import numpy as np
 
 from common import EXPORTS_DIR, SIGLIP_MODEL, SIGLIP_WEIGHTS, TRANSLATION_MODEL, remove_accents, zscore
-from query_parser import apply_edits, parse_query
+from ai_query_adapter import parse_ai_query
+from query_parser import apply_edits
 from text_match import BM25, assign_one_to_one, tokenize
 
 SEARCH_INDEX_DIR = EXPORTS_DIR / "search_index"
@@ -274,9 +275,12 @@ class SearchEngine:
             scores[kept] = layer2_scores[kept] + WEIGHTS["scene_detail"] * scene_detail[kept]
         return scores, scene_detail
 
+    def parse_query(self, query: str) -> dict:
+        return parse_ai_query(query, self.known_names)
+
     def search(self, query: str, top: int = 200, edits: dict | None = None) -> dict:
         """edits: bản tách đề người dùng sửa tay trên web (xem `apply_edits`); None = tự tách."""
-        parsed = parse_query(query, self.known_names)
+        parsed = self.parse_query(query)
         if edits is not None and parsed["sentences"]:
             parsed = apply_edits(parsed, edits, self.known_names)
         if not parsed["sentences"]:

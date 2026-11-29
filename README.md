@@ -83,12 +83,21 @@ requirements.txt         thư viện máy local (setup.bat cài)
 Mỗi file tự chuyển về gốc repo rồi gọi một lệnh Python/Node, nên cũng chạy tay được, ví dụ
 `.venv\Scripts\python.exe retrieval\web_app.py`.
 
+## Parser SLM của v3
+
+V3 dùng Qwen3-4B-Instruct-2507 Q4_K_M từ `AI.zip` cho tìm kiếm và nút **Tách đề**. Cài dữ liệu và môi trường theo các bước ở trên. Trước khi chạy web, khởi động llama.cpp với model GGUF trong một cửa sổ PowerShell riêng:
+
+```powershell
+& '<đường-dẫn>/llama-server.exe' -m '<đường-dẫn>/Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf' --host 127.0.0.1 --port 8081 -c 2048 -ngl 0 --jinja
+```
+
+Khi llama.cpp sẵn sàng, chạy `tools/run_app.bat` từ v3. Nếu dùng cổng khác cho llama.cpp, đặt `ARIES_SLM_PORT` tương ứng trong cửa sổ chạy web. Xếp hạng số người giữ cách tính của v1 với số chính xác và số tối thiểu.
+
 ## Truy vấn hoạt động thế nào
 
 Thiết kế chi tiết: `docs/retrieval-design.md`. Code: `retrieval/search_engine.py`, mỗi lớp là một hàm.
 
-1. **Tách đề bằng luật** (`parse_query`, không gọi LLM): số người, tên danh tính, từng cụm tả người, cụm "những người
-   khác", phần cảnh.
+1. **Tách đề bằng SLM** (`SearchEngine.parse_query`): mô tả từng người và ràng buộc số người. Các câu gốc cung cấp nội dung cho kênh cảnh.
 2. **Lớp 1** (`layer1`), cả 5.000 ảnh: số người (khớp detector hoặc mô tả của thầy; đề nêu rõ số người thì gần như bắt
    buộc), tên, BM25 + SigLIP2 trên caption và mô tả của thầy, ảnh SigLIP2. Giữ 1.000 ảnh.
 3. **Lớp 2** (`layer2`): ghép một-một từng cụm-người với một người trong ảnh, dựa trên nhãn trang phục, hành động,

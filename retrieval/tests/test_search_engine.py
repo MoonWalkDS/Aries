@@ -14,6 +14,13 @@ from common import remove_accents  # noqa: E402
 from search_engine import SearchEngine  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def use_v1_parser_for_existing_ranking_tests(monkeypatch):
+    from query_parser import parse_query
+
+    monkeypatch.setattr(SearchEngine, "parse_query", lambda engine, query: parse_query(query, engine.known_names))
+
+
 class FakeModels:
     """Dịch = giữ nguyên; nhúng = túi từ băm vào 256 chiều (câu chung chữ thì gần nhau)."""
     device = "cpu"

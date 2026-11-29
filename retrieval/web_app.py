@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlparse
 
 import search_log
 from common import REPO_ROOT
-from query_parser import parse_query
+from ai_query_adapter import QueryParserError
 from search_engine import SearchEngine
 
 sys.path.insert(0, str(REPO_ROOT / "submission"))
@@ -181,7 +181,10 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in STATIC:
             return self._send(STATIC[url.path].read_bytes(), "text/javascript; charset=utf-8")
         if url.path == "/api/search":
-            return self._json(run_search(q.get("q", ""), _top(q.get("top"))))
+            try:
+                return self._json(run_search(q.get("q", ""), _top(q.get("top"))))
+            except QueryParserError as exc:
+                return self._json({"error": str(exc)}, 503)
         if url.path == "/api/names":
             return self._json(sorted(SEARCH.known_names))
         if url.path == "/api/task":
@@ -208,10 +211,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "cần Content-Type: application/json"}, 415)
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         if path == "/api/parse":    # nút "Tách đề": chỉ tách, chưa tìm
-            return self._json({"parsed": parse_query(str(body.get("q", "")), SEARCH.known_names)})
+            try:
+                return self._json({"parsed": SEARCH.parse_query(str(body.get("q", "")))})
+            except QueryParserError as exc:
+                return self._json({"error": str(exc)}, 503)
         if path == "/api/search":   # có `parsed` = bản tách đề sửa tay trên web
             try:
                 return self._json(run_search(str(body.get("q", "")), _top(body.get("top")), body.get("parsed")))
+            except QueryParserError as exc:
+                return self._json({"error": str(exc)}, 503)
             except ValueError as exc:
                 return self._json({"error": f"Bản sửa không hợp lệ: {exc}"}, 400)
         try:

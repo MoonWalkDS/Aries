@@ -93,6 +93,8 @@ V3 dùng Qwen3-4B-Instruct-2507 Q4_K_M từ `AI.zip` cho tìm kiếm và nút **
 
 Khi llama.cpp sẵn sàng, chạy `tools/run_app.bat` từ v3. Nếu dùng cổng khác cho llama.cpp, đặt `ARIES_SLM_PORT` tương ứng trong cửa sổ chạy web. Xếp hạng số người giữ cách tính của v1 với số chính xác và số tối thiểu.
 
+Để đối chứng trên cùng index và bộ xếp hạng, khởi tạo `SearchEngine(parser_mode="rule")` trong mã benchmark. Web dùng `SearchEngine()` để tách đề bằng Qwen.
+
 ## Truy vấn hoạt động thế nào
 
 Thiết kế chi tiết: `docs/retrieval-design.md`. Code: `retrieval/search_engine.py`, mỗi lớp là một hàm.

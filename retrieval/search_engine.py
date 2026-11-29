@@ -19,7 +19,7 @@ import numpy as np
 
 from common import EXPORTS_DIR, SIGLIP_MODEL, SIGLIP_WEIGHTS, TRANSLATION_MODEL, remove_accents, zscore
 from ai_query_adapter import parse_ai_query
-from query_parser import apply_edits
+from query_parser import apply_edits, parse_query as parse_rule_query
 from text_match import BM25, assign_one_to_one, tokenize
 
 SEARCH_INDEX_DIR = EXPORTS_DIR / "search_index"
@@ -27,17 +27,17 @@ IMAGE_EMBEDDINGS_DIR = EXPORTS_DIR / "embeddings"   # embedding ảnh SigLIP2 do
 KEEP_AFTER_LAYER1, KEEP_AFTER_LAYER2 = 1000, 200
 UNMATCHED_PERSON_SCORE = -1.5   # cụm-người không ghép được ai (detector bỏ sót người): thấp nhưng không loại ảnh
 NAME_MATCH_BONUS = 10.0         # lớn hơn tổng điểm các kênh khác: cụm có tên ("Thầy Linh") gần như buộc ghép đúng người đó
-WEIGHTS = {                     # chọn trên 7 đề dev (2026-11-21)
-    "people_count": 1.0,
-    "people_count_exact": 6.0,  # đề nêu rõ số người ("có 0 người", "không có ai khác") -> gần như điều kiện bắt buộc
-    "name": 1.5,
-    "bm25_vi": 1.0,
-    "bm25_en": 1.0,
-    "sentence_similarity": 1.0,
+WEIGHTS = {
+    "people_count": 0.5,
+    "people_count_exact": 3.0,
+    "name": 1.125,
+    "bm25_vi": 0.5,
+    "bm25_en": 0.5,
+    "sentence_similarity": 0.5,
     "image": 2.0,
-    "person_match": 3.0,
-    "person_crop": 2.0,
-    "scene_detail": 1.0,
+    "person_match": 4.5,
+    "person_crop": 3.0,
+    "scene_detail": 0.75,
 }
 WRONG_GENDER_PENALTY = 2.0
 ACTION_KEYWORD_BONUS = 1.0
@@ -45,7 +45,7 @@ ACTION_KEYWORD_BONUS = 1.0
 ACTION_KEYWORDS = {
     "cooking at the stove": ["nau", "chien", "xao", "dao chao"],
     "preparing food": ["chuan bi do an", "chuan bi thuc an", "so che", "cat", "thai", "lam do an"],
-    "washing dishes": ["rua chen", "rua bat", "rua do", "rua"],
+    "washing dishes": ["rua chen", "rua bat", "rua dia", "rua do", "rua xoong", "rua noi"],
     "sitting": ["ngoi"],
     "getting items from a cabinet": ["lay do", "ngan keo", "tu bep"],
     "walking": ["dang di", "di qua", "di lai", "di bo", "di ngang"],
@@ -105,14 +105,19 @@ class EmbeddingModels:
 
 
 def _mentions_action(clause_no_accent: str, action: str | None) -> bool:
+    if action == "washing dishes":
+        clause_no_accent = re.sub(r"\b(?:bon|chau|voi|may) rua\b", "", clause_no_accent)
     return any(re.search(rf"(?<!\w){w}(?!\w)", clause_no_accent) for w in ACTION_KEYWORDS.get(action or "", []))
 
 
 class SearchEngine:
     def __init__(self, device: str | None = None, index_dir: Path = SEARCH_INDEX_DIR, models: EmbeddingModels | None = None,
-                 image_embeddings_dir: Path | None = IMAGE_EMBEDDINGS_DIR) -> None:
+                 image_embeddings_dir: Path | None = IMAGE_EMBEDDINGS_DIR, *, parser_mode: str = "slm") -> None:
         import torch
 
+        if parser_mode not in ("slm", "rule"):
+            raise ValueError(f"Chế độ tách đề không hợp lệ: {parser_mode!r}")
+        self.parser_mode = parser_mode
         images = json.loads((index_dir / "images.json").read_text(encoding="utf-8"))
         self.image_ids = images["ids"]
         self.image_row = {image_id: row for row, image_id in enumerate(self.image_ids)}
@@ -146,6 +151,7 @@ class SearchEngine:
         self.bm25_image_en = BM25([tokenize(" ".join(texts)) for texts in image_text_en])
         self.bm25_person_vi = BM25([tokenize(person["vi"]) for person in self.persons])
         self.person_gender = np.array([person["gender"] or "" for person in self.persons])
+        self.person_name_tokens = [set(tokenize(person["vi"])) for person in self.persons]
 
         self.models = models or EmbeddingModels(device)
         device, dtype = self.models.device, (torch.float16 if self.models.device == "cuda" else torch.float32)
@@ -212,7 +218,12 @@ class SearchEngine:
             clause_no_accent = remove_accents(clause["text"])
             scores[k] += ACTION_KEYWORD_BONUS * np.array([_mentions_action(clause_no_accent, p["action"]) for p in self.persons], dtype=float)
             if clause.get("name"):
-                scores[k] += NAME_MATCH_BONUS * np.array([p["tag"] == clause["name"] for p in self.persons])
+                name_tokens = set(tokenize(clause["name"]))
+                scores[k] += NAME_MATCH_BONUS * np.array([
+                    1.0 if person["tag"] == clause["name"] else
+                    min(0.4, len(name_tokens & tokens) / max(1, len(name_tokens)))
+                    for person, tokens in zip(self.persons, self.person_name_tokens)
+                ])
         return scores
 
     # ---- truy vấn: bước 0 (tách đề + nhúng) rồi 3 lớp lọc mềm ---------------------------------------------
@@ -276,7 +287,8 @@ class SearchEngine:
         return scores, scene_detail
 
     def parse_query(self, query: str) -> dict:
-        return parse_ai_query(query, self.known_names)
+        parser = parse_rule_query if self.parser_mode == "rule" else parse_ai_query
+        return parser(query, self.known_names)
 
     def search(self, query: str, top: int = 200, edits: dict | None = None) -> dict:
         """edits: bản tách đề người dùng sửa tay trên web (xem `apply_edits`); None = tự tách."""

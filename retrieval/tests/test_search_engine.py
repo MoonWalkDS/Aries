@@ -14,13 +14,6 @@ from common import remove_accents  # noqa: E402
 from search_engine import SearchEngine  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def use_v1_parser_for_existing_ranking_tests(monkeypatch):
-    from query_parser import parse_query
-
-    monkeypatch.setattr(SearchEngine, "parse_query", lambda engine, query: parse_query(query, engine.known_names))
-
-
 class FakeModels:
     """Dịch = giữ nguyên; nhúng = túi từ băm vào 256 chiều (câu chung chữ thì gần nhau)."""
     device = "cpu"
@@ -48,13 +41,24 @@ def engine(tmp_path_factory):
     records = [r for r in records if r["people"]][:40]
     out = tmp_path_factory.mktemp("search_index")
     build_index(records, captions, teacher, FakeModels(), out)
-    e = SearchEngine(device="cpu", index_dir=out, models=FakeModels(), image_embeddings_dir=None)
+    e = SearchEngine(device="cpu", index_dir=out, models=FakeModels(), image_embeddings_dir=None, parser_mode="rule")
     e.captions, e.index_dir = captions, out
     return e
 
 
 def test_empty_query(engine):
     assert engine.search("   ")["results"] == []
+
+
+def test_rule_mode_skips_slm_and_preserves_exact_count(engine, monkeypatch):
+    def unexpected_slm(*args, **kwargs):
+        pytest.fail("Rule mode must not call the SLM server")
+
+    monkeypatch.setattr("ai_parser.query_pipeline.requests.post", unexpected_slm)
+    query = "Ảnh bếp có 0 người. Trên bàn có cốc trắng."
+    parsed = engine.parse_query(query)
+    assert parsed["count"] == 0 and not parsed["people"]
+    assert engine.search(query, top=1)["parsed"] == parsed
 
 
 def test_caption_sentence_finds_its_image(engine):
@@ -97,7 +101,8 @@ def test_image_channel_maps_rows_by_id(engine, tmp_path):
     for f in ("images.npy", "images_global.npy"):
         np.save(tmp_path / f, imgs)
     np.save(tmp_path / "people.npy", np.random.default_rng(1).normal(size=(len(pids), 256)).astype(np.float32))
-    e = SearchEngine(device="cpu", index_dir=engine.index_dir, models=fake, image_embeddings_dir=tmp_path)
+    e = SearchEngine(device="cpu", index_dir=engine.index_dir, models=fake, image_embeddings_dir=tmp_path,
+                     parser_mode="rule")
     assert e.search(q, top=1)["results"][0]["id"] == target
 
 

@@ -30,6 +30,7 @@ def test_search_uses_ai_parse_output(monkeypatch, people, minimum, maximum, coun
     body = json.dumps({"choices": [{"message": {"content": content}}]}).encode()
     monkeypatch.setattr("ai_parser.query_pipeline.requests.post", fake_post)
     engine = SearchEngine.__new__(SearchEngine)
+    engine.parser_mode = "slm"
     engine.known_names = ["Linh"]
     assert engine.parse_query("   ")["sentences"] == []
     parsed = engine.parse_query(query)

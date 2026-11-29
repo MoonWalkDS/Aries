@@ -1,60 +1,54 @@
-"""
-Query parser for Person-aware Retrieval (Vietnamese-only pipeline).
-- Uses llama.cpp server with Qwen-4B GGUF for structured parsing.
-- No translation: parsing, embedding, cosine similarity all in Vietnamese.
-"""
+"""Phân loại các đoạn của câu truy vấn qua Qwen 4B và llama.cpp."""
 import json
-import time
 import subprocess
+import time
+from typing import Any, Dict, Optional
+
 import requests
-from typing import Dict, Any, Optional
+
 from . import config
 
 
+_SEGMENT_IDS = {"type": "array", "items": {"type": "integer", "minimum": 1}}
 QUERY_SCHEMA = {
     "type": "object",
     "properties": {
-        "persons": {
-            "type": "array",
-            "items": {"type": "string"}
+        "people": {"type": "array", "items": _SEGMENT_IDS},
+        "group": {
+            "anyOf": [
+                {"type": "object", "properties": {
+                    "segments": _SEGMENT_IDS, "n": {"type": "integer", "minimum": 1}},
+                 "required": ["segments", "n"], "additionalProperties": False},
+                {"type": "null"},
+            ],
         },
+        "scene": _SEGMENT_IDS,
         "person_count_constraint": {
             "type": "object",
             "properties": {
-                "min_count": {"type": "integer"},
-                "max_count": {"type": ["integer", "null"]}
+                "min_count": {"type": "integer", "minimum": 0},
+                "max_count": {"type": ["integer", "null"], "minimum": 0},
             },
             "required": ["min_count", "max_count"],
-            "additionalProperties": False
-        }
+            "additionalProperties": False,
+        },
     },
-    "required": ["persons", "person_count_constraint"],
-    "additionalProperties": False
+    "required": ["people", "group", "scene", "person_count_constraint"],
+    "additionalProperties": False,
 }
 
-SYSTEM_PROMPT = """Bạn là bộ phân tích truy vấn truy xuất ảnh tiếng Việt. Chỉ trả về JSON hợp lệ, không giải thích.
-
-Nhiệm vụ:
-1) "persons": danh sách các người riêng biệt cần tìm. Mỗi phần tử mô tả đúng 1 người, viết bằng tiếng Việt tự nhiên, gộp đầy đủ ngoại hình/trang phục/hành động/vị trí của cùng người đó vào một chuỗi. Không tách 1 người thành nhiều phần tử. Không trùng lặp cùng một người.
-2) "person_count_constraint.min_count": số người tối thiểu trong ảnh. Nếu truy vấn không nêu tổng số người, đặt bằng số người riêng biệt trong "persons".
-3) "person_count_constraint.max_count": số người tối đa trong ảnh, hoặc null nếu không có giới hạn trên.
-
-Quy tắc:
-- min_count >= số phần tử trong "persons".
-- "chính xác N người" => min_count=max_count=N.
-- "ít nhất N người" => min_count=max(N, len(persons)), max_count=null.
-- "tối đa N người" => min_count=len(persons), max_count=N (nếu N>=len(persons), ngược lại max_count=null).
-- "từ A đến B người" => min_count=max(A,len(persons)), max_count=B.
-- Nếu truy vấn chỉ mô tả K người cụ thể nhưng KHÔNG nói "chỉ có", "chính xác", "tối đa", "duy nhất K người", thì mặc định max_count=null vì ảnh có thể có thêm người khác ngoài K người được mô tả.
-- Ràng buộc mâu thuẫn: giữ min_count=max(min_count,len(persons)), đặt max_count=null.
+SYSTEM_PROMPT = """Tách truy vấn tìm ảnh bếp từ các đoạn tiếng Việt được đánh số. Chỉ trả về JSON theo schema.
+- people: mỗi mảng ID mô tả đúng một người riêng biệt. Gộp đại từ, ngoại hình, quần áo, hành động, đồ đang cầm và vị trí của cùng người vào một mảng. Chuyển sang mảng mới khi mô tả người khác. Không dùng cùng ID cho hai người.
+- group: một nhóm người được mô tả chung, gồm ID các đoạn và n là số người trong nhóm. Chỉ dùng khi có mô tả chung tách biệt với people, ví dụ hai người khác đang rửa bát. Nếu không có, trả null. Nếu có thêm nhóm riêng với hành động khác, giữ các đoạn đó trong scene và tính họ trong số tối thiểu.
+- scene: ID các đoạn nói về đồ vật, vị trí, trạng thái và bố cục chung. Có thể dùng lại ID từ people hoặc group nếu đoạn cũng có chi tiết cảnh. Giữ đủ chi tiết có trong đầu vào, kể cả bếp trống.
+- person_count_constraint: tổng số người tối thiểu và tối đa trong ảnh. Nêu tổng chính xác thì đặt hai số bằng nhau, kể cả 0. Cộng người nhìn rõ và bị che khi đề nêu hai số. Nếu chỉ tả K người và không giới hạn tổng, max_count là null. Đồ vật có số lượng không tính vào số người.
 
 Ví dụ:
-Truy vấn: "Người đàn ông tóc đen xoăn mặc áo len xám, quần jean xanh đậm đang bê chiếc laptop bạc mở sẵn, màn hình xanh có họa tiết giống mã QR. Bên cạnh là người mặc áo sơ mi caro đỏ xanh navy cầm một vật màu trắng, và người đeo đèn trên trán mặc áo sơ mi xám đậm."
-Output: {"persons":["Người đàn ông tóc đen xoăn mặc áo len xám, quần jean xanh đậm đang bê chiếc laptop bạc mở sẵn, màn hình xanh có họa tiết giống mã QR","Người mặc áo sơ mi caro đỏ xanh navy cầm một vật màu trắng","Người đeo đèn trên trán mặc áo sơ mi xám đậm"],"person_count_constraint":{"min_count":3,"max_count":null}}
-Lý do: truy vấn mô tả 3 người cụ thể nhưng không giới hạn tổng số người trong ảnh; ảnh có thể có 3, 4, 5 hoặc nhiều người hơn.
-
-Schema:
-{"persons":["..."],"person_count_constraint":{"min_count":1,"max_count":null}}"""
+1: Thầy Linh mặc áo len xanh.
+2: Anh ấy cầm bát.
+3: Hai người khác đang rửa chén.
+4: Trên đảo có chảo đen.
+{"people":[[1,2]],"group":{"segments":[3],"n":2},"scene":[4],"person_count_constraint":{"min_count":3,"max_count":null}}"""
 
 
 class LlamaServerParser:
@@ -106,11 +100,12 @@ class LlamaServerParser:
             except Exception:
                 self.proc.kill()
 
-    def parse(self, query: str) -> Dict[str, Any]:
+    def parse(self, segments: list[str]) -> Dict[str, Any]:
+        numbered = "\n".join(f"{i}: {text}" for i, text in enumerate(segments, 1))
         payload = {
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": f"Truy vấn: {query}"}
+                {"role": "user", "content": f"Các đoạn của truy vấn:\n{numbered}"}
             ],
             "temperature": 0,
             "top_p": 1,
@@ -130,35 +125,11 @@ class LlamaServerParser:
                 r.raise_for_status()
                 content = r.json()["choices"][0]["message"]["content"]
                 obj = json.loads(content)
-                return self.normalize(obj)
+                if not isinstance(obj, dict):
+                    raise ValueError("K?t qu? t?ch ?? ph?i l? m?t object JSON.")
+                return obj
             except Exception:
                 if attempt == 2:
                     raise
                 time.sleep(2)
         raise RuntimeError("unreachable")
-
-    @staticmethod
-    def normalize(obj: Dict[str, Any]) -> Dict[str, Any]:
-        persons = obj.get("persons") or []
-        if not isinstance(persons, list):
-            persons = [str(persons)]
-        persons = [p.strip() for p in persons if isinstance(p, str) and p.strip()]
-        c = obj.get("person_count_constraint") or {}
-        min_c = c.get("min_count", len(persons))
-        max_c = c.get("max_count", None)
-        try:
-            min_c = int(min_c)
-        except Exception:
-            min_c = len(persons)
-        if max_c is not None:
-            try:
-                max_c = int(max_c)
-            except Exception:
-                max_c = None
-        min_c = max(min_c, len(persons), 0)
-        if max_c is not None and max_c < min_c:
-            max_c = None
-        return {"persons": persons, "person_count_constraint": {"min_count": min_c, "max_count": max_c}}
-
-
-# Translation removed: Vietnamese-only pipeline.

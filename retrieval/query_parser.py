@@ -74,7 +74,15 @@ def _split_clauses(sentence: str, known_names: list[str]) -> list[str]:
     return clauses
 
 
-def parse_query(text: str, known_names: list[str]) -> dict:
+def person_subject(clause: str) -> tuple[str, str]:
+    subject = unicodedata.normalize("NFC", clause).strip()
+    plain = remove_accents(subject)
+    if location := _LOCATION_PREFIX.match(plain):
+        return subject[location.end():], plain[location.end():]
+    return subject, plain
+
+
+def parse_query(text: str, known_names: list[str], *, include_count_origin: bool = False) -> dict:
     """Trả dict (giữ nguyên khoá vì web hiển thị):
     sentences, names, count (số người nêu rõ hoặc None), count_min, people [{text, gender, name}],
     group ({text, n} hoặc None), scene [cụm-cảnh]."""
@@ -82,18 +90,17 @@ def parse_query(text: str, known_names: list[str]) -> dict:
     parsed = {"sentences": sentences, "names": find_names(" ".join(sentences), known_names), "count": None, "count_min": 0,
               "people": [], "group": None, "scene": []}
     plural_gender, plural_text, total_is_exact = None, None, False
+    opening_group_count = False
     for sentence_index, sentence in enumerate(sentences):
         # Tổng "3 người rõ và 2 người bị che" phải đếm trước khi tách câu theo "và",
         # nếu không mỗi vế sẽ được đọc thành một nhóm riêng và tổng số người sai.
         if parsed["count"] is None and (hidden := _TOTAL_WITH_HIDDEN.search(remove_accents(sentence))):
             parsed["count"] = _to_number(hidden.group(1)) + _to_number(hidden.group(2))
         for clause in _split_clauses(sentence, known_names):
-            subject = unicodedata.normalize("NFC", clause).strip()
-            plain = remove_accents(subject)
-            if location := _LOCATION_PREFIX.match(plain):
-                subject, plain = subject[location.end():], plain[location.end():]
+            subject, plain = person_subject(clause)
             if _ZERO_PEOPLE.search(plain) and not _NOBODY_ELSE.match(plain):
                 parsed["count"] = 0
+                opening_group_count = False
                 parsed["scene"].append(clause)
                 continue
             if parsed["count"] is None and (hidden := _TOTAL_WITH_HIDDEN.search(plain)):
@@ -106,6 +113,7 @@ def parse_query(text: str, known_names: list[str]) -> dict:
             plural_count = _to_number(plural.group(1)) if plural else 0
             if plural_count >= 2 and sentence_index == 0 and not parsed["people"]:   # câu mở đầu "Hai người đàn ông…" = tổng số người
                 parsed["count"], plural_gender, plural_text = plural_count, detect_gender(subject), clause
+                opening_group_count = not plain.startswith("chi co ")
                 parsed["scene"].append(clause)
             elif plural_count >= 2:                                                # "phía xa có ba người…" = n người nữa
                 parsed["group"] = {"text": clause, "n": plural_count}
@@ -114,6 +122,7 @@ def parse_query(text: str, known_names: list[str]) -> dict:
                     total_is_exact = True
                 else:
                     parsed["count"] = 1
+                    opening_group_count = False
                     parsed["people"].append({"text": clause, "gender": detect_gender(subject), "name": None})
             elif _NOBODY_ELSE.match(plain):
                 total_is_exact = True
@@ -142,6 +151,9 @@ def parse_query(text: str, known_names: list[str]) -> dict:
     parsed["count_min"] = len(parsed["people"]) + (parsed["group"]["n"] if parsed["group"] else 0)
     if total_is_exact:               # "Không có ai khác" / "Chỉ có một người": tổng = số người đã tả
         parsed["count"] = parsed["count_min"]
+        opening_group_count = False
+    if include_count_origin:
+        parsed["count_from_opening_group"] = opening_group_count
     return parsed
 
 

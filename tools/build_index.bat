@@ -9,7 +9,8 @@ if not exist ".venv\Scripts\python.exe" (
 )
 set "PY=.venv\Scripts\python.exe"
 set PYTHONIOENCODING=utf-8
-rem Dựng lại chỉ mục truy vấn (data/exports/search_index/) sau khi caption hoặc nhãn đổi.
+rem Dựng lại metadata cho final pipeline và chỉ mục legacy (data/exports/search_index/) sau khi caption hoặc nhãn đổi.
 rem Bản dịch caption đã có được giữ trong cache translations.jsonl, nên chạy lại nhanh.
+"%PY%" retrieval\build_metadata.py || exit /b 1
 "%PY%" retrieval\build_search_index.py
 exit /b %errorlevel%

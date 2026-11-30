@@ -1,5 +1,15 @@
 # Truy vấn Castle5000 chỉ bằng text: lọc nhiều lớp, chấm theo từng người
 
+## Final pipeline (chốt 2026-11-30)
+
+Kiến trúc chốt là `YOLO26x + SigLIP2 so400m + BM25 fusion`, nằm ở `retrieval/final_pipeline.py` và `retrieval/final_search.py`. `retrieval/search_engine.py` trỏ tới pipeline này khi khởi tạo mặc định (`SearchEngine()`); các tham số `index_dir`/`models`/... vẫn giữ engine cũ để rollback và chạy test.
+
+Luồng chốt: LLM Qwen-4B qua llama.cpp tách `persons/min_count/max_count` → lọc ảnh theo số người với dung sai ±1 → YOLO26x + box trong `metadata.json` (IoU 0.5) → crop embedding SigLIP2 → crowd-bias correction + Hungarian một-một → `score = hungarian/n + 0.10 * BM25_norm`. Không dùng translation, reranker, prefilter theo BM25 hay full-image embedding. Model/cache nằm ở `models/`, `llama.cpp/`, `data/cache/final_retrieval/`; cấu hình qua biến `FINAL_*` trong `.env`.
+
+Các phần bên dưới mô tả engine legacy 3 lớp (2026-11-21), chỉ giữ để đối chiếu/rollback.
+
+## Legacy design (2026-11-21)
+
 Ngày: 2026-11-21. Thay `retrieval/engine.py` (đang so ảnh–text bằng SigLIP2) bằng engine chỉ đọc text:
 caption tiếng Việt, mô tả của thầy và nhãn có cấu trúc.
 
@@ -153,3 +163,25 @@ Trên bộ 120 câu gốc, chấm theo đúng ID ảnh, cấu hình này đạt 
 
 Đề 0 người: 19/20 ảnh đầu không có người theo cả hai nguồn. Bộ dev với đề đủ câu: R@1 3/7, R@10 3/7, R@50 5/7. Đề 09_255
 ("Chỉ có một người") tụt từ hạng 6 xuống 13; đề 11_3252 lên hạng 1 ngay từ câu đầu.
+
+## 10. Cập nhật 2026-11-30: count bonus và suppression ảnh lân cận
+
+Hai cơ chế mới nằm ở `retrieval/final_search.py`, bật/tắt độc lập qua `FINAL_COUNT_BONUS` và `FINAL_NEIGHBOR_SPAN` trong `.env`.
+
+- `FINAL_COUNT_BONUS=0.01` cộng thêm `bonus / (1 + |num_people - min_count|)`: ảnh đúng số người trong đề được ưu tiên, ảnh lệch 1 người vẫn giữ lại nhưng điểm thấp hơn.
+- `FINAL_NEIGHBOR_SPAN=3` loại khỏi bảng xếp hạng các ảnh có cùng prefix giờ và mã số cách ảnh đã chọn không quá 3, ví dụ chọn `08_1115` thì bỏ `08_1112`, `08_1116`, `08_1117`. Mặc định để `0` vì làm recall giảm trên bộ 120 câu.
+- Chạy lại benchmark: `.venv\Scripts\python.exe -m retrieval.benchmark120 --variants-file data\runtime\bench_variants.json`.
+
+| Cấu hình | R@1 | R@5 | R@10 | R@20 | MRR@20 |
+|---|---:|---:|---:|---:|---:|
+| Baseline | .1833 | .4083 | .5167 | .6417 | .2914 |
+| `COUNT_BONUS=0.01` | .2000 | .4500 | .5333 | .6250 | .3156 |
+| `COUNT_BONUS=0.02` | .2083 | .4333 | .5167 | .6083 | .3209 |
+| `NEIGHBOR_SPAN=3` | .1833 | .3583 | .4583 | .5583 | .2702 |
+| `COUNT_BONUS=0.01` + `NEIGHBOR_SPAN=3` | .2000 | .4083 | .4667 | .5500 | .2933 |
+
+## 11. Cập nhật 2026-11-30: dùng công cụ sửa đề để truy vấn tốt hơn
+
+Trình sửa biến trong `retrieval/app.js` giờ có hai ô `Số người tối thiểu` và `Số người tối đa`. Khi hai ô bằng nhau, coi như "đúng k người"; để trống ô tối đa thì là "ít nhất k người". `apply_edits` trong `retrieval/query_parser.py` nhận `count_min`/`count_max`, rồi `ui_to_final` truyền thẳng vào bộ lọc và count bonus của final pipeline.
+
+Mỗi cụm người có thêm chip màu. Bấm chip sẽ nối `màu <tên màu>` vào mô tả của người đó, nên thông tin màu đi vào embedding crop SigLIP2 thay vì chỉ để hiển thị. Trong hộp thoại chi tiết ảnh, box người là nút bấm được: bấm vào box sẽ lấy `name + look + action` của người đó, thêm vào danh sách cụm người, tăng giới hạn số người và tìm lại ngay. gender của người cũng được trả về từ `/api/detail` để giữ lại khi sửa đề.

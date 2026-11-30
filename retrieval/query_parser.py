@@ -205,7 +205,12 @@ def apply_edits(parsed: dict, edits: dict, known_names: list[str]) -> dict:
     scene = [s for s in (text(x) for x in edits.get("scene") or []) if s]
     count = num(edits.get("count"))
     count_min = max(len(people) + (group["n"] if group else 0), num(edits.get("count_min")) or 0)
-    if count is not None and count < count_min:
-        count = count_min
-    return {**parsed, "names": names, "count": count, "count_min": count_min, "people": people, "group": group, "scene": scene,
-            "edited": True}
+    count_max = num(edits.get("count_max"))
+    if count is not None:
+        count = max(count, count_min)
+        count_min = count
+        count_max = count
+    if count_max is not None and count_max < count_min:
+        count_max = None
+    return {**parsed, "names": names, "count": count, "count_min": count_min, "count_max": count_max,
+            "people": people, "group": group, "scene": scene, "edited": True}

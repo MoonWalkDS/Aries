@@ -109,7 +109,7 @@ def _mentions_action(clause_no_accent: str, action: str | None) -> bool:
     return any(re.search(rf"(?<!\w){w}(?!\w)", clause_no_accent) for w in ACTION_KEYWORDS.get(action or "", []))
 
 
-class SearchEngine:
+class LegacySearchEngine:
     def __init__(self, device: str | None = None, index_dir: Path = SEARCH_INDEX_DIR, models: EmbeddingModels | None = None,
                  image_embeddings_dir: Path | None = IMAGE_EMBEDDINGS_DIR, *, weights=None, records_path=None, reranker=None) -> None:
         import torch
@@ -334,3 +334,16 @@ class SearchEngine:
         """Hạng (từ 1) của ảnh đúng đầu tiên; dùng cho đánh giá."""
         results = self.search(query, top=len(self.image_ids))["results"]
         return next(rank for rank, r in enumerate(results, 1) if r["id"] in answers)
+
+
+_LEGACY_KWARGS = {"index_dir", "models", "image_embeddings_dir", "records_path", "reranker", "weights"}
+
+
+class SearchEngine:
+    def __new__(cls, *args, **kwargs):
+        if cls is not SearchEngine:
+            return super().__new__(cls)
+        if args or any(key in kwargs for key in _LEGACY_KWARGS):
+            return LegacySearchEngine(*args, **kwargs)
+        from final_search import FinalSearchEngine
+        return FinalSearchEngine(**kwargs)

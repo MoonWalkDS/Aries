@@ -23,10 +23,10 @@
     { key: 'grid.showPairs', group: 'Kết quả', label: 'Hiện dòng ghép người trên ảnh', type: 'bool', default: true },
     { key: 'grid.showScore', group: 'Kết quả', label: 'Hiện điểm số trên ảnh', type: 'bool', default: false },
 
-    { key: 'parse.showClauses', group: 'Tách đề', label: 'Hiện truy vấn con (người, nhóm, cảnh)', type: 'bool', default: true },
-    { key: 'parse.showEnglish', group: 'Tách đề', label: 'Hiện bản dịch EN', type: 'bool', default: true },
-    { key: 'parse.showLayers', group: 'Tách đề', label: 'Hiện số ảnh qua từng lớp', type: 'bool', default: true },
-    { key: 'parse.editor', group: 'Tách đề', label: 'Form sửa biến', type: 'select', default: 'collapsed',
+    { key: 'parse.showClauses', group: 'LLM tách đề', label: 'Hiện truy vấn con (người, nhóm, cảnh)', type: 'bool', default: true },
+    { key: 'parse.showEnglish', group: 'LLM tách đề', label: 'Hiện bản dịch EN', type: 'bool', default: true },
+    { key: 'parse.showLayers', group: 'LLM tách đề', label: 'Hiện số ảnh trong pool', type: 'bool', default: true },
+    { key: 'parse.editor', group: 'LLM tách đề', label: 'Form sửa biến', type: 'select', default: 'collapsed',
       options: [['off', 'Tắt'], ['collapsed', 'Thu gọn'], ['open', 'Mở sẵn']] },
 
     { key: 'detail.span', group: 'Xem chi tiết', label: 'Số ảnh lân cận mỗi bên', type: 'select', default: 6,

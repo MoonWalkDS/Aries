@@ -114,14 +114,14 @@ def main():
                 "evaluationId": evaluation_id,
                 "taskId": task_id,
                 "taskTemplateId": template_id,
-                "timeLeftMs": state.get("timeLeft"),
+                "timeLeftMs": int(float(state.get("timeLeft") or 0) * 1000),
                 "query": text,
             }
             with open(OUT_JSON, "w", encoding="utf-8") as f:
                 json.dump(record, f, ensure_ascii=False, indent=2)
             with open(OUT_TXT, "w", encoding="utf-8") as f:
                 f.write(text)
-            print(f"\n=== TASK MỚI ({task_id}) | còn {(state.get('timeLeft') or 0) // 1000}s ===\n{text}\n")
+            print(f"\n=== TASK MỚI ({task_id}) | còn {state.get('timeLeft') or 0}s ===\n{text}\n")
             last_task = task_id
 
         if once:

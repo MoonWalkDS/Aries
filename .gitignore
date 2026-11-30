@@ -2,6 +2,11 @@
 data/
 .cache/
 
+# Model/cache/metadata của final retrieval pipeline (bản lớn, máy sinh)
+models/
+llama.cpp/
+metadata/
+
 # File máy sinh trong labeling/annotations/ (đi kèm dữ liệu trên Hugging Face); chỉ nhãn người duyệt nằm trong git
 labeling/annotations/enriched/
 labeling/annotations/**/*.npz

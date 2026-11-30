@@ -69,9 +69,12 @@ def convert(r: dict, caption: str | None = None, teacher: dict | None = None) ->
     vat_the += [v["state"]["label_vi"] for _, v in rois if v["state"].get("label_vi")]
     vat_the += [OBJECT_VI.get(label, label) for label in objects]
     teacher = teacher or {}
+    descriptions = [person_sentence(p) for p in r["people"]]
     return {
         "so_nguoi": int(r["num_people"]),
-        "danh_sach_nguoi": [person_sentence(p) for p in r["people"]],
+        "person_count": int(r["num_people"]),
+        "danh_sach_nguoi": descriptions,
+        "person_descriptions": descriptions,
         "vat_the_trang_thai": list(dict.fromkeys(vat_the)),        # bỏ trùng, giữ thứ tự
         "so_nguoi_thay": teacher.get("so_nguoi"),
         "ten_nguoi": [n for n in ((p.get("identity") or {}).get("name") for p in r["people"]) if n],

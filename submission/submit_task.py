@@ -32,7 +32,7 @@ DRES_URL = os.getenv("DRES_URL", "https://dres.2hbread.com/api/v2").rstrip("/")
 USERNAME = os.getenv("DRES_USERNAME")
 PASSWORD = os.getenv("DRES_PASSWORD")
 COLLECTION = os.getenv("DRES_COLLECTION") or "castle5000"
-ITEM_PREFIX = os.getenv("DRES_ITEM_PREFIX") or "day1_Kitchen_"
+ITEM_PREFIX = os.getenv("DRES_ITEM_PREFIX", "day1_Kitchen_")
 EVALUATION_ID = os.getenv("DRES_EVALUATION_ID") or None
 SESSION_ID = os.getenv("DRES_SESSION_ID") or None
 RUNTIME_DIR = Path(__file__).resolve().parents[1] / "data" / "runtime"   # máy sinh, không vào git
@@ -80,7 +80,7 @@ def to_item_name(name):
     stem = name.replace("\\", "/").rsplit("/", 1)[-1]
     if stem.lower().endswith((".jpg", ".jpeg", ".png")):
         stem = stem.rsplit(".", 1)[0]
-    return stem if stem.startswith(ITEM_PREFIX) else ITEM_PREFIX + stem
+    return stem if not ITEM_PREFIX or stem.startswith(ITEM_PREFIX) else ITEM_PREFIX + stem
 
 
 def submit(session, evaluation_id, item_name):

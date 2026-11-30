@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlparse
 
 import search_log
 from common import REPO_ROOT
+from final_config import DATASET_DIR
 from query_parser import parse_query
 from search_engine import SearchEngine
 
@@ -25,7 +26,8 @@ import fetch_task as ft  # noqa: E402  (get_state/get_hint/hint_to_text)
 import submit_task as dres  # noqa: E402  (đọc .env, dùng lại login/submit/log)
 
 PORT = 8314
-IMAGES_DIR, THUMBNAILS_DIR = REPO_ROOT / "data" / "dataset" / "images", REPO_ROOT / "data" / "dataset" / "thumbs"
+IMAGES_DIR, THUMBNAILS_DIR = DATASET_DIR, REPO_ROOT / "data" / "dataset" / "thumbs"
+_IMAGE_PATHS: dict[str, Path] | None = None
 PAGE = Path(__file__).with_name("index.html")
 STATIC = {"/settings.js": PAGE.with_name("settings.js"), "/app.js": PAGE.with_name("app.js")}  # tên cố định, không ghép đường dẫn từ URL
 SEARCH: SearchEngine
@@ -34,7 +36,7 @@ ENV_FILE = REPO_ROOT / ".env"
 # khoá .env -> (tên biến trong submit_task/fetch_task, giá trị mặc định khi để trống)
 CONFIG = {"DRES_URL": ("DRES_URL", "https://dres.2hbread.com/api/v2"), "DRES_USERNAME": ("USERNAME", None),
           "DRES_PASSWORD": ("PASSWORD", None), "DRES_COLLECTION": ("COLLECTION", "castle5000"),
-          "DRES_ITEM_PREFIX": ("ITEM_PREFIX", "day1_Kitchen_"), "DRES_EVALUATION_ID": ("EVALUATION_ID", None),
+          "DRES_ITEM_PREFIX": ("ITEM_PREFIX", ""), "DRES_EVALUATION_ID": ("EVALUATION_ID", None),
           "DRES_SESSION_ID": ("SESSION_ID", None)}
 
 
@@ -79,7 +81,7 @@ def pull_task() -> dict:
     if running and state.get("taskTemplateId"):
         text = ft.hint_to_text(ft.get_hint(STATE["session"], STATE["evaluation_id"], state["taskTemplateId"]))
         record = {"evaluationId": STATE["evaluation_id"], "taskId": state.get("taskId"),
-                  "taskTemplateId": state["taskTemplateId"], "timeLeftMs": state.get("timeLeft"), "query": text, **task_type()}
+                  "taskTemplateId": state["taskTemplateId"], "timeLeftMs": int(float(state.get("timeLeft") or 0) * 1000), "query": text, **task_type()}
         dump = json.dumps(record, ensure_ascii=False, indent=2)
         if not ft.OUT_JSON.exists() or ft.OUT_JSON.read_text(encoding="utf-8") != dump:  # trang kiểm tra định kỳ: chỉ ghi khi đổi
             ft.OUT_JSON.write_text(dump, encoding="utf-8")
@@ -109,7 +111,10 @@ def summary(image_id: str) -> dict:
     people = []
     for p in r["people"]:
         o = p.get("attributes") or {}
-        people.append({"id": p["id"], "name": (p.get("identity") or {}).get("name"), "action": (p.get("action") or {}).get("label_vi"),
+        raw_gender = str(o.get("gender", "")).strip().lower()
+        gender = "male" if raw_gender.startswith("male") else "female" if raw_gender.startswith("female") else None
+        people.append({"id": p["id"], "name": (p.get("identity") or {}).get("name"), "gender": gender,
+                       "action": (p.get("action") or {}).get("label_vi"),
                        "look": " ".join(str(o.get(k, "")) for k in ("gender", "top", "top_color", "top_pattern") if o.get(k)), "box": p["box"]})
     rois = [f'{v["name_vi"]}: {(v["state"] or {}).get("label_vi") or ""}' for v in r["rois"].values() if v["changed"] and v["state"]]
     return {"id": image_id, "people": people, "rois": rois, "objects": sorted({o["label"] for o in r["objects"]})}
@@ -162,6 +167,13 @@ def _top(value) -> int:
         return 300
 
 
+def image_path(image_id: str) -> Path | None:
+    global _IMAGE_PATHS
+    if _IMAGE_PATHS is None:
+        _IMAGE_PATHS = {path.stem: path for path in IMAGES_DIR.rglob("*.jpg")}
+    return _IMAGE_PATHS.get(image_id)
+
+
 class Handler(BaseHTTPRequestHandler):
     def _send(self, body: bytes, kind: str, code: int = 200) -> None:
         self.send_response(code)
@@ -192,8 +204,12 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/config":
             return self._json(get_config())
         if url.path == "/api/image" and q.get("id") in SEARCH.records:     # chỉ id có thật: không cho đọc file tuỳ ý
-            folder = THUMBNAILS_DIR if q.get("thumb") and (THUMBNAILS_DIR / f"{q['id']}.jpg").exists() else IMAGES_DIR
-            return self._send((folder / f"{q['id']}.jpg").read_bytes(), "image/jpeg")
+            thumb = THUMBNAILS_DIR / f"{q['id']}.jpg"
+            source = image_path(q["id"])
+            if source is None:
+                return self._json({"error": "Thiếu file ảnh gốc"}, 404)
+            path = thumb if q.get("thumb") and thumb.exists() else source
+            return self._send(path.read_bytes(), "image/jpeg")
         if url.path == "/api/detail" and q.get("id") in SEARCH.records:
             span = int(q["span"]) if q.get("span", "").isdigit() else 6
             return self._json({**summary(q["id"]), "neighbors": neighbors(q["id"], min(max(span, 1), 20))})
@@ -208,7 +224,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "cần Content-Type: application/json"}, 415)
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         if path == "/api/parse":    # nút "Tách đề": chỉ tách, chưa tìm
-            return self._json({"parsed": parse_query(str(body.get("q", "")), SEARCH.known_names)})
+            parse = getattr(SEARCH, "parse_only", lambda q: parse_query(str(q), SEARCH.known_names))
+            return self._json({"parsed": parse(str(body.get("q", "")))})
         if path == "/api/search":   # có `parsed` = bản tách đề sửa tay trên web
             try:
                 return self._json(run_search(str(body.get("q", "")), _top(body.get("top")), body.get("parsed")))

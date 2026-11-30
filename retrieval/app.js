@@ -42,6 +42,18 @@ function beep() {
   } catch { /* trình duyệt chặn âm thanh: bỏ qua */ }
 }
 
+const COLOR_CHIPS = ['đen', 'trắng', 'xám', 'xanh dương', 'xanh lá', 'đỏ', 'vàng', 'cam', 'nâu', 'hồng', 'tím', 'kem'];
+const fieldValue = (el, f) => el.querySelector(`[data-f="${f}"]`)?.value.trim() ?? '';
+const personEditorHtml = (p = {}) => {
+  const g = (v) => `<option value=""${!v ? ' selected' : ''}>không rõ</option><option value="male"${v === 'male' ? ' selected' : ''}>nam</option><option value="female"${v === 'female' ? ' selected' : ''}>nữ</option>`;
+  return `<div class="ed-item person">
+      <label>Giới tính<select data-f="gender">${g(p.gender)}</select></label>
+      <label class="wide">Mô tả<textarea data-f="text" rows="1">${esc(p.text || '')}</textarea></label>
+      <label>Tên<input data-f="name" list="name-list" value="${esc(p.name || '')}" placeholder="tự dò"></label>
+      <button type="button" class="icon" data-del aria-label="Xoá người này"><svg class="i"><use href="#i-x"/></svg></button>
+      <div class="ed-colors">${COLOR_CHIPS.map((c) => `<button type="button" data-color="${c}">${c}</button>`).join('')}</div>
+    </div>`;
+};
 const imgUrl = (id, thumb) => `/api/image?id=${encodeURIComponent(id)}${thumb ? '&thumb=1' : ''}`;
 const perPage = () => S.get('grid.perPage');
 const anyDialogOpen = () => [...document.querySelectorAll('dialog')].some((d) => d.open);
@@ -134,7 +146,11 @@ async function search(parsed) {
   try {
     r = await api('/api/search', { q, top: S.get('search.top'), ...(parsed ? { parsed } : {}) });
   } catch (e) {
-    if (my === st.searching) { $('info').textContent = ''; render(); toast(e.message || 'Lỗi tìm kiếm', 'bad'); }
+    if (my === st.searching) {
+      $('info').textContent = '';
+      $('grid').innerHTML = `<div class="empty">Lỗi tìm kiếm: ${esc(e.message || 'kết nối tới server')}. Bấm Tìm lại.</div>`;
+      toast(e.message || 'Lỗi tìm kiếm', 'bad');
+    }
     return;
   }
   if (my !== st.searching) return;   // đã có lần tìm mới hơn
@@ -166,7 +182,9 @@ function renderInfo() {
   const head = [];
   if (S.get('parse.showLayers') && st.layers.length) head.push(`<b>Lớp:</b> ${st.layers.join(' → ')} ảnh`);
   if (S.get('parse.showClauses')) {
-    head.push(`<b>số người:</b> ${pq.count ?? ('≥' + (pq.count_min || 0))}`);
+    const countText = pq.count !== null && pq.count !== undefined ? String(pq.count)
+      : pq.count_max ? `${pq.count_min || 0}–${pq.count_max}` : `≥${pq.count_min || 0}`;
+    head.push(`<b>số người:</b> ${countText}`);
     if (pq.names?.length) head.push(`<b>tên:</b> ${esc(pq.names.join(', '))}`);
   }
   if (head.length) parts.push(`<div>${head.join(' · ')}</div>`);
@@ -186,12 +204,6 @@ function renderEditor(force) {
   if (box.hidden) { measureHeader(); return; }
   if (mode === 'open' || force) box.open = true;
   const pq = st.parsed;
-  const g = (v) => `<option value=""${!v ? ' selected' : ''}>không rõ</option><option value="male"${v === 'male' ? ' selected' : ''}>nam</option><option value="female"${v === 'female' ? ' selected' : ''}>nữ</option>`;
-  const person = (p = {}) => `<div class="ed-item person">
-      <label>Giới tính<select data-f="gender">${g(p.gender)}</select></label>
-      <label class="wide">Mô tả<textarea data-f="text" rows="1">${esc(p.text)}</textarea></label>
-      <label>Tên<input data-f="name" list="name-list" value="${esc(p.name || '')}" placeholder="tự dò"></label>
-      <button type="button" class="icon" data-del aria-label="Xoá người này"><svg class="i"><use href="#i-x"/></svg></button></div>`;
   const scene = (s = '') => `<div class="ed-item scene"><label>Cụm cảnh<textarea data-f="text" rows="1">${esc(s)}</textarea></label>
       <button type="button" class="icon" data-del aria-label="Xoá cụm cảnh"><svg class="i"><use href="#i-x"/></svg></button></div>`;
   const group = (gr) => `<div class="ed-item group"><label>Số người<input data-f="n" type="number" min="1" max="20" value="${gr.n}" inputmode="numeric"></label>
@@ -200,13 +212,13 @@ function renderEditor(force) {
   const exact = pq.count !== null && pq.count !== undefined;
   $('ed-body').innerHTML = `
     <div class="ed-grid">
-      <label>Số người<input id="ed-count" type="number" min="0" max="20" inputmode="numeric" value="${exact ? pq.count : (pq.count_min || '')}" placeholder="không ràng buộc"></label>
-      <label>Kiểu<select id="ed-exact"><option value="1"${exact ? ' selected' : ''}>đúng k người</option><option value="0"${!exact ? ' selected' : ''}>ít nhất k người</option></select></label>
+      <label>Số người tối thiểu<input id="ed-count-min" type="number" min="0" max="20" inputmode="numeric" value="${exact ? pq.count : (pq.count_min ?? '')}" placeholder="0"></label>
+      <label>Số người tối đa<input id="ed-count-max" type="number" min="0" max="20" inputmode="numeric" value="${exact ? pq.count : (pq.count_max ?? '')}" placeholder="không giới hạn"></label>
       <label>Tên (cách nhau bằng dấu phẩy)<input id="ed-names" list="name-list" value="${esc((pq.names || []).join(', '))}"></label>
     </div>
     <datalist id="name-list">${st.names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
-    <div class="ed-section"><h4>Cụm người</h4><div id="ed-people">${(pq.people || []).map(person).join('')}</div>
-      <div><button type="button" id="ed-add-person">+ người</button></div></div>
+    <div class="ed-section"><h4>Cụm người</h4><div id="ed-people">${(pq.people || []).map(personEditorHtml).join('')}</div>
+      <div><button type="button" id="ed-add-person">+ người</button> · bấm chip màu để thêm màu vào mô tả</div></div>
     <div class="ed-section"><h4>Cụm nhóm</h4><div id="ed-group">${pq.group ? group(pq.group) : ''}</div>
       <div><button type="button" id="ed-add-group"${pq.group ? ' hidden' : ''}>+ nhóm</button></div></div>
     <div class="ed-section"><h4>Cụm cảnh</h4><div id="ed-scene">${(pq.scene || []).map(scene).join('')}</div>
@@ -214,10 +226,19 @@ function renderEditor(force) {
     <div class="row"><button type="button" class="primary" id="ed-run">Tìm lại với bản đã sửa</button>
       <button type="button" id="ed-restore">Khôi phục bản tự tách</button></div>`;
   const add = (where, html) => { $(where).insertAdjacentHTML('beforeend', html); };
-  $('ed-add-person').onclick = () => add('ed-people', person());
+  $('ed-add-person').onclick = () => add('ed-people', personEditorHtml());
   $('ed-add-scene').onclick = () => add('ed-scene', scene());
   $('ed-add-group').onclick = () => { add('ed-group', group({ n: 1, text: '' })); $('ed-add-group').hidden = true; };
   $('ed-body').onclick = (e) => {
+    const color = e.target.closest('[data-color]');
+    if (color) {
+      const field = color.closest('.ed-item').querySelector('[data-f="text"]');
+      const phrase = `màu ${color.dataset.color}`;
+      const current = field.value.trim();
+      if (!current.toLowerCase().includes(phrase)) field.value = current ? `${current}, ${phrase}` : phrase;
+      field.focus();
+      return;
+    }
     const del = e.target.closest('[data-del]');
     if (!del) return;
     if (del.closest('#ed-group')) $('ed-add-group').hidden = false;
@@ -229,12 +250,17 @@ function renderEditor(force) {
 }
 
 function readEditor() {
-  const val = (el, f) => el.querySelector(`[data-f="${f}"]`)?.value.trim() ?? '';
-  const raw = $('ed-count').value.trim(), k = raw === '' ? null : Math.max(0, Math.min(20, parseInt(raw, 10) || 0));
-  const exact = $('ed-exact').value === '1';
+  const val = fieldValue;
+  const number = (id) => {
+    const raw = $(id).value.trim();
+    return raw === '' ? null : Math.max(0, Math.min(20, parseInt(raw, 10) || 0));
+  };
+  let lo = number('ed-count-min'), hi = number('ed-count-max');
+  if (hi !== null && lo !== null && hi < lo) hi = lo;
+  const exact = lo !== null && hi !== null && lo === hi;
   const g = $('ed-group').querySelector('.ed-item');
   return {
-    count: exact ? k : null, count_min: exact ? null : k,
+    count: exact ? lo : null, count_min: exact ? null : lo, count_max: exact ? null : hi,
     names: $('ed-names').value.split(',').map((s) => s.trim()).filter(Boolean),
     people: [...$('ed-people').children].map((el) => ({ text: val(el, 'text'), gender: val(el, 'gender') || null, name: val(el, 'name') || null })),
     group: g ? { text: val(g, 'text'), n: Math.max(1, Math.min(20, parseInt(val(g, 'n'), 10) || 1)) } : null,
@@ -338,7 +364,7 @@ function autoMode(t) {
   st.modeTask = t.taskId;
   const kind = `${t.taskType || ''} ${t.taskGroup || ''}`;
   $('mode').title = `Loại task DRES: ${kind.trim() || 'không rõ'}. Bấm để đổi tay.`;
-  if (kind.trim()) setMode(/\bqa\b|question|answer|text/i.test(kind) ? 'qa' : 'kis');
+  if (kind.trim()) setMode(/\bqa\b|question|answer|text[-_ ]?(only|answer)/i.test(kind) ? 'qa' : 'kis');
 }
 async function submitText(answer) {
   answer = answer.trim().replace(/\s+/g, ' ');
@@ -440,6 +466,26 @@ async function submitId(id) {
 }
 
 // ---------------------------------------------------------------- ảnh chi tiết
+function addPersonFromDetail(p) {
+  if (!p) return;
+  if ($('editor').hidden) renderEditor(true);
+  const list = $('ed-people');
+  const text = [p.name, p.look, p.action].filter(Boolean).join(', ') || 'người';
+  const norm = text.toLowerCase().replace(/\s+/g, ' ');
+  if ([...list.children].some((el) => fieldValue(el, 'text').toLowerCase().replace(/\s+/g, ' ') === norm)) {
+    toast('Người này đã có trong đề.', '', 2500);
+    return;
+  }
+  list.insertAdjacentHTML('beforeend', personEditorHtml({ text, gender: p.gender || null, name: p.name || null }));
+  for (const id of ['ed-count-min', 'ed-count-max']) {
+    const el = $(id);
+    if (el.value.trim()) el.value = String(Math.min(20, (parseInt(el.value, 10) || 0) + 1));
+  }
+  if ($('dlg').open) $('dlg').close();
+  toast('Đã thêm người vào đề và tìm lại.', 'ok', 3000);
+  search(readEditor());
+}
+
 async function openDetail(id) {
   if (!id) return;
   st.current = id;
@@ -463,7 +509,8 @@ async function openDetail(id) {
   const mode = S.get('detail.boxes');
   const boxes = mode === 'off' ? [] : r.people.map((p, i) => ({ p, i })).filter(({ p }) => mode === 'all' || hits.has(p.id));
   $('big').innerHTML = `<div class="frame"><img alt="${esc(id)}" src="${imgUrl(id)}">` + boxes.map(({ p, i }) =>
-    `<div class="box${hits.has(p.id) ? ' hit' : ''}" style="left:${p.box[0] / 12.8}%;top:${p.box[1] / 7.2}%;width:${(p.box[2] - p.box[0]) / 12.8}%;height:${(p.box[3] - p.box[1]) / 7.2}%"><b>p${i + 1}</b></div>`).join('') + '</div>';
+    `<button type="button" class="box${hits.has(p.id) ? ' hit' : ''}" data-person="${i}" title="Bấm để thêm người này vào đề rồi tìm lại" style="left:${p.box[0] / 12.8}%;top:${p.box[1] / 7.2}%;width:${(p.box[2] - p.box[0]) / 12.8}%;height:${(p.box[3] - p.box[1]) / 7.2}%"><b>p${i + 1}</b></button>`).join('') + '</div>';
+  $('big').querySelectorAll('.box').forEach((b) => { b.onclick = () => addPersonFromDetail(r.people[Number(b.dataset.person)]); });
   $('meta').hidden = !S.get('detail.meta');
   $('meta').innerHTML = '<ul>' + r.people.map((p, i) => `<li>p${i + 1}: <b>${esc(p.name || '?')}</b> · ${esc(p.action || '')} · ${esc(p.look)}</li>`).join('') + '</ul>'
     + (r.rois.length ? `<div>Vùng: ${esc(r.rois.join(' · '))}</div>` : '') + `<div>Vật: ${esc(r.objects.join(', '))}</div>`;

@@ -182,6 +182,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in STATIC:
             return self._send(STATIC[url.path].read_bytes(), "text/javascript; charset=utf-8")
         if url.path == "/api/search":
+            if SEARCH.parser_mode == "openai":
+                return self._json({"error": "Tìm ảnh qua OpenAI cần POST với JSON."}, 405)
             try:
                 return self._json(run_search(q.get("q", ""), _top(q.get("top"))))
             except QueryParserError as exc:

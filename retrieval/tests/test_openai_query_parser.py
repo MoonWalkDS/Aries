@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 import requests
@@ -72,3 +73,30 @@ def test_openai_reads_dedicated_key_file_and_sanitizes_api_errors(monkeypatch, t
     with pytest.raises(QueryParserError, match='401') as exc:
         parser_engine().parse_query('Bếp có một chiếc cốc trắng.')
     assert 'local-test-key' not in str(exc.value)
+
+
+def test_openai_get_search_requires_json_post(monkeypatch):
+    import web_app
+
+    monkeypatch.setattr(web_app, 'SEARCH', SimpleNamespace(parser_mode='openai'), raising=False)
+    monkeypatch.setattr(web_app, 'run_search', lambda *args: pytest.fail('GET must not call OpenAI'))
+    handler = SimpleNamespace(path='/api/search?q=test', _json=lambda data, code=200: code)
+    assert web_app.Handler.do_GET(handler) == 405
+
+
+def test_openai_manual_edits_use_source_sentences_without_another_request(monkeypatch):
+    class ReachedRanker(Exception):
+        pass
+
+    engine = parser_engine()
+    query = 'Thầy Linh cầm bát. Trên bàn có cốc trắng.'
+
+    def encode(parsed):
+        assert parsed['sentences'] == ['Thầy Linh cầm bát.', 'Trên bàn có cốc trắng.']
+        assert parsed['scene'] == ['cốc trắng'] and parsed['edited'] is True
+        raise ReachedRanker
+
+    monkeypatch.setattr(engine, 'parse_query', lambda *_: pytest.fail('Edited search must not call OpenAI'))
+    monkeypatch.setattr(engine, '_encode_query', encode)
+    with pytest.raises(ReachedRanker):
+        engine.search(query, edits={'scene': ['cốc trắng']})

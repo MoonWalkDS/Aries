@@ -299,7 +299,10 @@ class SearchEngine:
 
     def search(self, query: str, top: int = 200, edits: dict | None = None) -> dict:
         """edits: bản tách đề người dùng sửa tay trên web (xem `apply_edits`); None = tự tách."""
-        parsed = self.parse_query(query)
+        if edits is not None and self.parser_mode == "openai":
+            parsed = parse_rule_query(query, self.known_names)
+        else:
+            parsed = self.parse_query(query)
         if edits is not None and parsed["sentences"]:
             parsed = apply_edits(parsed, edits, self.known_names)
         if not parsed["sentences"]:

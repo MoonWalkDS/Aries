@@ -30,6 +30,8 @@ def exact_rank(ranked, target):
 def choose_weight(features, targets, metadata, hours, training):
     settings = (0, .003, .006, .012, .024)
     results = {weight: [] for weight in settings}
+    # Inner folds split only cases whose answer is in the pool, as in the run that scored 91/120.
+    training = np.asarray([i for i in training if targets[i].any()])
     for train, test in GroupKFold(n_splits=3).split(training, groups=hours[training]):
         model = fit(features, targets, training[train])
         for i in training[test]:

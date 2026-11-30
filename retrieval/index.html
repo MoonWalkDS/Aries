@@ -72,7 +72,12 @@
   .ed-body { padding:4px 12px 12px; display:grid; gap:10px; max-height:45vh; overflow:auto; }
   .ed-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:8px; }
   .ed-body label { display:grid; gap:2px; font-size:.88em; color:var(--muted); }
-  .ed-body input, .ed-body select, .ed-body textarea { padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); min-height:38px; width:100%; }
+  .ed-body input:not([type=checkbox]), .ed-body select, .ed-body textarea { padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); min-height:38px; width:100%; }
+  .ed-names { min-width:0; margin:0; padding:4px 8px 8px; border:1px solid var(--line); border-radius:6px; }
+  .ed-names legend { padding:0 4px; font-weight:600; }
+  .ed-name-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 185px), 1fr)); gap:2px 8px; }
+  .ed-name-grid label { display:flex; align-items:center; gap:7px; min-height:36px; padding:4px; cursor:pointer; color:var(--fg); }
+  .ed-name-grid input { flex:none; margin:0; inline-size:16px; block-size:16px; }
   .ed-body textarea { min-height:38px; resize:vertical; }
   .ed-item { display:grid; grid-template-columns:110px 1fr 150px auto; gap:6px; align-items:end; padding:8px; border:1px dashed var(--line); border-radius:6px; }
   .ed-item.scene { grid-template-columns:1fr auto; }

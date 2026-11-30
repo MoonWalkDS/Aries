@@ -121,3 +121,23 @@ def test_edits_override_only_what_was_edited(engine):
     assert [x["id"] for x in same["results"]] == [x["id"] for x in auto["results"]] and same["parsed"]["edited"]
     edited = engine.search(q, top=10, edits={"people": [], "group": None, "scene": ["bồn rửa"], "count": 1})
     assert edited["parsed"]["count"] == 1 and edited["results"][0]["explain"]["pairs"] == []
+
+
+def test_manual_filters_apply_before_cutoff_and_to_full_results(engine, monkeypatch):
+    counts = np.full(len(engine.image_ids), 5)
+    counts[:3] = [1, 2, 2]
+    other = np.full(len(engine.image_ids), 0)
+    named = np.zeros(len(engine.image_ids), dtype=bool)
+    named[[0, 1]] = True
+    monkeypatch.setattr(engine, "people_count_detector", counts)
+    monkeypatch.setattr(engine, "people_count_teacher", other)
+    monkeypatch.setattr(engine, "images_with_name", {"Linh": named})
+    monkeypatch.setattr(engine, "known_names", ["Linh"])
+    query = "Bếp."
+    hour = engine.image_ids[1].split("_", 1)[0]
+    edits = {"hour_filter": hour, "count_min": 1, "count_max": 2, "names": ["Linh"]}
+    result = engine.search(query, top=len(engine.image_ids), edits=edits)
+    expected = {image for image in engine.image_ids[:2] if image.startswith(hour + "_")}
+    assert {item["id"] for item in result["results"]} == expected
+    assert result["layers"][1:] == [len(expected)] * 2
+    assert engine.search(query, edits={**edits, "hour_filter": "00"})["results"] == []

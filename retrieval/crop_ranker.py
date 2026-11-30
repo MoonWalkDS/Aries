@@ -118,7 +118,7 @@ class CropRanker:
         self.image_ids = hybrid.image_ids
         self.neighbors = neighbor_table(self.image_ids)
 
-    def rank(self, query, parsed):
+    def rank(self, query, parsed, *, eligible_ids=None):
         try:
             hybrid, quad = self.hybrid.score(query, parsed)
         finally:
@@ -126,6 +126,12 @@ class CropRanker:
         semantic = self.semantic.score(query)
         pool, features = build_inputs(self.image_ids, self.neighbors, query, hybrid, quad, semantic)
         ids = [self.image_ids[i] for i in pool]
+        if eligible_ids is not None:
+            eligible = np.array([image in eligible_ids for image in ids], dtype=bool)
+            ids = [image for image, keep in zip(ids, eligible, strict=True) if keep]
+            features = features[eligible]
+            if not ids:
+                return []
         if parsed is None:
             parsed = parse_query(query, self.hybrid.known_names, profile="archive")
         evidence = self.constraints.score(parsed, ids)

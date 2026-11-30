@@ -238,7 +238,7 @@ class SearchEngine:
                 "sentence_vectors": vectors[:num_sentences], "clause_vectors": vectors[num_sentences:num_sentences + num_clauses],
                 "scene_vectors": vectors[num_sentences + num_clauses:-1], "whole_query_vector": vectors[-1:]}
 
-    def layer1(self, parsed: dict, encoded: dict) -> tuple[np.ndarray, dict, np.ndarray]:
+    def layer1(self, parsed: dict, encoded: dict, eligible=None) -> tuple[np.ndarray, dict, np.ndarray]:
         """Lớp 1, cả 5.000 ảnh: số người, tên, cảnh (BM25 + SigLIP2 text), ảnh SigLIP2.
         Trả (điểm từng ảnh, điểm từng thành phần, chỉ số KEEP_AFTER_LAYER1 ảnh cao nhất)."""
         parts = {"count": self._people_count_score(parsed),
@@ -249,7 +249,10 @@ class SearchEngine:
                  "image": self._image_similarity(encoded["whole_query_vector"], encoded["sentence_vectors"])}
         count_weight = self.weights["people_count_exact" if parsed["count"] is not None else "people_count"]
         scores = count_weight * parts["count"] + self.weights["name"] * parts["name"] + parts["scene"] + self.weights["image"] * parts["image"]
-        return scores, parts, np.argsort(-scores)[:KEEP_AFTER_LAYER1]
+        order = np.argsort(-scores)
+        if eligible is not None:
+            order = order[eligible[order]]
+        return scores, parts, order[:KEEP_AFTER_LAYER1]
 
     def layer2(self, parsed: dict, encoded: dict, layer1_scores: np.ndarray, kept_after_layer1: np.ndarray) -> tuple[np.ndarray, np.ndarray, dict, np.ndarray]:
         """Lớp 2, trên ảnh qua lớp 1: ghép một-một cụm-người với người trong ảnh.
@@ -294,6 +297,24 @@ class SearchEngine:
         with self._rank_lock:
             return self._search(query, top, edits)
 
+    def _eligible_images(self, parsed):
+        hour = parsed.get("hour_filter")
+        minimum, maximum = parsed.get("count_filter", (None, None))
+        required_names = parsed.get("required_names", ())
+        if not (hour or minimum is not None or maximum is not None or required_names):
+            return None
+        eligible = np.ones(len(self.image_ids), dtype=bool)
+        if hour:
+            start, end = hour[:2], hour[-2:]
+            eligible &= [start <= image.split("_", 1)[0] <= end for image in self.image_ids]
+        if minimum is not None or maximum is not None:
+            counts = np.stack([self.people_count_detector, self.people_count_teacher])
+            eligible &= ((counts >= (minimum if minimum is not None else 0))
+                         & (counts <= (maximum if maximum is not None else np.inf))).any(axis=0)
+        for name in required_names:
+            eligible &= self.images_with_name[name]
+        return eligible
+
     def _search(self, query: str, top: int, edits: dict | None) -> dict:
         """edits: bản tách đề người dùng sửa tay trên web (xem `apply_edits`); None = tự tách."""
         parsed = parse_query(query, self.known_names)
@@ -301,8 +322,12 @@ class SearchEngine:
             parsed = apply_edits(parsed, edits, self.known_names)
         if not parsed["sentences"]:
             return {"sentences": [], "english": [], "names": [], "parsed": parsed, "layers": [len(self.image_ids), 0, 0], "results": []}
+        eligible = self._eligible_images(parsed)
+        if eligible is not None and not eligible.any():
+            return {"sentences": parsed["sentences"], "english": [], "names": parsed["names"], "parsed": parsed,
+                    "layers": [len(self.image_ids), 0, 0], "results": []}
         encoded = self._encode_query(parsed)
-        layer1_scores, layer1_parts, kept_after_layer1 = self.layer1(parsed, encoded)
+        layer1_scores, layer1_parts, kept_after_layer1 = self.layer1(parsed, encoded, eligible)
         layer2_scores, person_match, matches, kept_after_layer2 = self.layer2(parsed, encoded, layer1_scores, kept_after_layer1)
         layer3_scores, scene_detail = self.layer3(parsed, encoded, layer2_scores, kept_after_layer2)
 
@@ -311,11 +336,20 @@ class SearchEngine:
         passed_layer1[kept_after_layer1], passed_layer2[kept_after_layer2] = True, True
         final_scores = np.where(passed_layer2, layer3_scores, np.where(passed_layer1, layer2_scores, layer1_scores))
         order = np.lexsort((-final_scores, ~passed_layer1, ~passed_layer2))   # qua lớp 3 > dừng ở lớp 2 > còn lại
+        if eligible is not None:
+            order = order[eligible[order]]
         ranking_profile = "hybrid"
         if self.reranker is not None:
             ranker_parsed = None if edits is None else parsed
-            preferred = self.reranker.rank(query, ranker_parsed)
-            ordered = dict.fromkeys(self.image_row[image] for image in preferred)
+            eligible_ids = None if eligible is None else {
+                self.image_ids[row] for row in np.flatnonzero(eligible)
+            }
+            if eligible_ids is None:
+                preferred = self.reranker.rank(query, ranker_parsed)
+            else:
+                preferred = self.reranker.rank(query, ranker_parsed, eligible_ids=eligible_ids)
+            ordered = dict.fromkeys(self.image_row[image] for image in preferred
+                                    if eligible_ids is None or image in eligible_ids)
             ordered.update(dict.fromkeys(order))
             order = list(ordered)
             ranking_profile = "crop_top40"

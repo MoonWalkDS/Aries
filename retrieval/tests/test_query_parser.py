@@ -133,3 +133,21 @@ def test_apply_edits_overrides_and_validates():
     for bad in ({"count": "2"}, {"count": 99}, {"people": [{"text": "x", "gender": "other"}]}, {"scene": [3]}, []):
         with pytest.raises(ValueError):
             apply_edits(parsed, bad, NAMES)
+
+
+def test_editor_accepts_manual_hour_and_independent_bounds():
+    import pytest
+
+    from query_parser import apply_edits
+
+    parsed = parse_query("Bếp có vài người.", NAMES)
+    result = apply_edits(parsed, {"hour_filter": "9 - 11", "count_min": None, "count_max": 2,
+                                  "names": ["Linh"]}, NAMES)
+    assert result["hour_filter"] == "09-11"
+    assert result["count_filter"] == [None, 2]
+    assert result["required_names"] == ["Linh"]
+    blank = apply_edits(parsed, {"hour_filter": "", "count_min": None, "count_max": None}, NAMES)
+    assert blank["hour_filter"] == "" and blank["count_filter"] == [None, None]
+    for edits in ({"hour_filter": "11-09"}, {"hour_filter": "24"}, {"count_min": 3, "count_max": 2}):
+        with pytest.raises(ValueError):
+            apply_edits(parsed, edits, NAMES)

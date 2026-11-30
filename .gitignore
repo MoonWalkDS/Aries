@@ -19,6 +19,7 @@ labeling/annotations/journal/
 # Môi trường, bí mật
 .venv/
 .env
+/.env.openai
 labeling/label_viewer/node_modules/
 labeling/label_viewer/users.json
 __pycache__/

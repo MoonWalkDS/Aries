@@ -83,17 +83,14 @@ requirements.txt         thư viện máy local (setup.bat cài)
 Mỗi file tự chuyển về gốc repo rồi gọi một lệnh Python/Node, nên cũng chạy tay được, ví dụ
 `.venv\Scripts\python.exe retrieval\web_app.py`.
 
-## Parser SLM của v3
+## Chọn parser trên v3
 
-V3 dùng Qwen3-4B-Instruct-2507 Q4_K_M từ `AI.zip` cho tìm kiếm và nút **Tách đề**. Cài dữ liệu và môi trường theo các bước ở trên. Trước khi chạy web, khởi động llama.cpp với model GGUF trong một cửa sổ PowerShell riêng:
+Chạy `tools\run_app.bat` và nhấn `1` hoặc `2`. Cả hai lựa chọn dùng chung bộ xếp hạng ảnh, đồng thời áp dụng cho **Tách đề** và **Tìm ảnh**.
 
-```powershell
-& '<đường-dẫn>/llama-server.exe' -m '<đường-dẫn>/Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf' --host 127.0.0.1 --port 8081 -c 2048 -ngl 0 --jinja
-```
+- `1` dùng Qwen 4B local. App dùng llama.cpp đang chạy trên cổng `8081` hoặc tự khởi động từ thư mục `.cache/ai-parser/`. Có thể chỉ định đường dẫn qua `ARIES_SLM_SERVER`, `ARIES_SLM_MODEL` và cổng qua `ARIES_SLM_PORT`.
+- `2` dùng OpenAI `gpt-6.2-sol`. Sao chép `.env.openai.example` thành `.env.openai` ở thư mục gốc của `v3` và điền giá trị `OPENAI_API_KEY`. Trình tách đề gửi văn bản đã đánh số đoạn đến OpenAI.
 
-Khi llama.cpp sẵn sàng, chạy `tools/run_app.bat` từ v3. Nếu dùng cổng khác cho llama.cpp, đặt `ARIES_SLM_PORT` tương ứng trong cửa sổ chạy web. Xếp hạng số người giữ cách tính của v1 với số chính xác và số tối thiểu.
-
-Để đối chứng trên cùng index và bộ xếp hạng, khởi tạo `SearchEngine(parser_mode="rule")` trong mã benchmark. Web dùng `SearchEngine()` để tách đề bằng Qwen.
+Để đối chứng theo luật trên cùng index và bộ xếp hạng, khởi tạo `SearchEngine(parser_mode="rule")` trong mã benchmark.
 
 ## Truy vấn hoạt động thế nào
 

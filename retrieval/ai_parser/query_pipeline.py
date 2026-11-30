@@ -51,6 +51,11 @@ Ví dụ:
 {"people":[[1,2]],"group":{"segments":[3],"n":2},"scene":[4],"person_count_constraint":{"min_count":3,"max_count":null}}"""
 
 
+def numbered_query(segments: list[str]) -> str:
+    numbered = "\n".join(f"{i}: {text}" for i, text in enumerate(segments, 1))
+    return f"Các đoạn của truy vấn:\n{numbered}"
+
+
 class LlamaServerParser:
     def __init__(self):
         self.base = f"http://{config.LLAMA_HOST}:{config.LLAMA_PORT}"
@@ -70,18 +75,17 @@ class LlamaServerParser:
             "-b", str(config.LLAMA_BATCH),
             "--jinja",
         ]
-        self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        log_path = config.RUNTIME_DIR / "llama-server.log"
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("wb") as log:
+            self.proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT,
+                                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         deadline = time.time() + config.LLAMA_TIMEOUT
         while time.time() < deadline:
             if self.is_up():
                 return
             if self.proc.poll() is not None:
-                out = ""
-                try:
-                    out = self.proc.stdout.read()[-2000:] if self.proc.stdout else ""
-                except Exception:
-                    pass
-                raise RuntimeError(f"llama-server exited early. Output:\n{out}")
+                raise RuntimeError(f"llama-server dừng khi khởi động. Xem {log_path}.")
             time.sleep(1)
         raise TimeoutError("llama-server did not become ready")
 
@@ -101,11 +105,10 @@ class LlamaServerParser:
                 self.proc.kill()
 
     def parse(self, segments: list[str]) -> Dict[str, Any]:
-        numbered = "\n".join(f"{i}: {text}" for i, text in enumerate(segments, 1))
         payload = {
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": f"Các đoạn của truy vấn:\n{numbered}"}
+                {"role": "user", "content": numbered_query(segments)}
             ],
             "temperature": 0,
             "top_p": 1,

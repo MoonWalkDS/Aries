@@ -7,6 +7,7 @@ Cấu hình DRES (.env) sửa được ngay trên trang; nút "Truy vấn lại"
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -237,11 +238,30 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print("Đang nạp model (khoảng 1–2 phút)...")
-    SEARCH = SearchEngine()
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    print(f"Sẵn sàng: http://127.0.0.1:{PORT}  (Ctrl+C để tắt)")
-    if "--no-browser" not in sys.argv:
-        import webbrowser
-        webbrowser.open(f"http://127.0.0.1:{PORT}")
-    server.serve_forever()
+    from ai_parser.query_pipeline import LlamaServerParser
+
+    selected_parser = os.environ.get("ARIES_QUERY_PARSER")
+    llama = LlamaServerParser() if selected_parser == "slm" else None
+    try:
+        if llama is not None and not llama.is_up():
+            print("Đang khởi động Qwen 4B local...")
+            try:
+                llama.start()
+            except (OSError, RuntimeError) as exc:
+                raise SystemExit(f"Không khởi động được Qwen 4B. {exc}") from None
+        print("Đang nạp model xếp hạng ảnh (khoảng 1–2 phút)...")
+        try:
+            SEARCH = SearchEngine(parser_mode=selected_parser or "slm")
+        except QueryParserError as exc:
+            raise SystemExit(str(exc)) from None
+        with ThreadingHTTPServer(("127.0.0.1", PORT), Handler) as server:
+            print(f"Sẵn sàng: http://127.0.0.1:{PORT}  (Ctrl+C để tắt)")
+            if "--no-browser" not in sys.argv:
+                import webbrowser
+                webbrowser.open(f"http://127.0.0.1:{PORT}")
+            server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if llama is not None:
+            llama.stop()

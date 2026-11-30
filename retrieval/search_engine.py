@@ -18,7 +18,8 @@ from pathlib import Path
 import numpy as np
 
 from common import EXPORTS_DIR, SIGLIP_MODEL, SIGLIP_WEIGHTS, TRANSLATION_MODEL, remove_accents, zscore
-from ai_query_adapter import parse_ai_query
+from ai_parser import openai_parser
+from ai_query_adapter import QueryParserError, parse_ai_query
 from query_parser import apply_edits, parse_query as parse_rule_query
 from text_match import BM25, assign_one_to_one, tokenize
 
@@ -113,10 +114,15 @@ def _mentions_action(clause_no_accent: str, action: str | None) -> bool:
 class SearchEngine:
     def __init__(self, device: str | None = None, index_dir: Path = SEARCH_INDEX_DIR, models: EmbeddingModels | None = None,
                  image_embeddings_dir: Path | None = IMAGE_EMBEDDINGS_DIR, *, parser_mode: str = "slm") -> None:
+        if parser_mode not in ("slm", "openai", "rule"):
+            raise ValueError(f"Chế độ tách đề không hợp lệ: {parser_mode!r}")
+        if parser_mode == "openai":
+            try:
+                openai_parser.api_key()
+            except openai_parser.OpenAIQueryError as exc:
+                raise QueryParserError(str(exc)) from None
         import torch
 
-        if parser_mode not in ("slm", "rule"):
-            raise ValueError(f"Chế độ tách đề không hợp lệ: {parser_mode!r}")
         self.parser_mode = parser_mode
         images = json.loads((index_dir / "images.json").read_text(encoding="utf-8"))
         self.image_ids = images["ids"]
@@ -287,8 +293,9 @@ class SearchEngine:
         return scores, scene_detail
 
     def parse_query(self, query: str) -> dict:
-        parser = parse_rule_query if self.parser_mode == "rule" else parse_ai_query
-        return parser(query, self.known_names)
+        if self.parser_mode == "rule":
+            return parse_rule_query(query, self.known_names)
+        return parse_ai_query(query, self.known_names, use_openai=self.parser_mode == "openai")
 
     def search(self, query: str, top: int = 200, edits: dict | None = None) -> dict:
         """edits: bản tách đề người dùng sửa tay trên web (xem `apply_edits`); None = tự tách."""

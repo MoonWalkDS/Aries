@@ -3,6 +3,7 @@ import re
 
 import requests
 
+from ai_parser import openai_parser
 from ai_parser.query_pipeline import LlamaServerParser
 from common import find_names
 from query_parser import detect_gender, parse_query, person_subject
@@ -32,7 +33,7 @@ def _person_count(value) -> int:
     return value
 
 
-def parse_ai_query(query: str, known_names: list[str]) -> dict:
+def parse_ai_query(query: str, known_names: list[str], *, use_openai: bool = False) -> dict:
     rule = parse_query(query, known_names, include_count_origin=True)
     explicit_count = None if rule.pop("count_from_opening_group") else rule["count"]
     if not rule["sentences"]:
@@ -41,7 +42,9 @@ def parse_ai_query(query: str, known_names: list[str]) -> dict:
     fragments = [part for sentence in rule["sentences"] for part in _FRAGMENT_BREAK.split(sentence) if part]
     source = dict(enumerate(fragments, 1))
     try:
-        result = LlamaServerParser().parse(fragments)
+        result = openai_parser.parse(fragments) if use_openai else LlamaServerParser().parse(fragments)
+    except openai_parser.OpenAIQueryError as exc:
+        raise QueryParserError(str(exc)) from None
     except requests.RequestException:
         return {**rule, "parser_fallback": ["server"]}
     except (ValueError, LookupError, TypeError, AttributeError):

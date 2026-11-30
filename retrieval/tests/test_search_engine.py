@@ -76,6 +76,17 @@ def test_multi_person_query_layers_and_explain(engine):
     assert all(x["id"] in engine.records for x in r["results"])
 
 
+def test_search_orders_live_results_before_applying_top(engine, monkeypatch):
+    class Ranker:
+        def rank(self, query, parsed):
+            assert query == "Kitchen" and parsed is None
+            return list(reversed(engine.image_ids))
+
+    monkeypatch.setattr(engine, "reranker", Ranker())
+    result = engine.search("Kitchen", top=1)
+    assert result["results"][0]["id"] == engine.image_ids[-1]
+
+
 def test_rank_of_covers_every_image(engine):
     assert len(engine.search("bếp", top=10_000)["results"]) == 40
 

@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 import requests
 
+from ai_parser import openai_parser
 from ai_parser.query_pipeline import QUERY_SCHEMA
 from ai_query_adapter import QueryParserError
 from search_engine import SearchEngine
@@ -12,10 +13,12 @@ from search_engine import SearchEngine
 def parser_engine():
     engine = SearchEngine.__new__(SearchEngine)
     engine.parser_mode, engine.known_names = 'openai', ['Linh']
+    engine.reranker = None
     return engine
 
 
-def test_openai_mode_uses_source_schema_and_shared_adapter(monkeypatch):
+def test_openai_mode_uses_source_schema_and_shared_adapter(monkeypatch, tmp_path):
+    monkeypatch.setattr(openai_parser, 'KEY_FILE', tmp_path / '.env.openai')
     monkeypatch.setenv('OPENAI_API_KEY', 'test-only-key')
     calls = []
 

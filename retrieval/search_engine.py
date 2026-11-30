@@ -111,8 +111,13 @@ def _mentions_action(clause_no_accent: str, action: str | None) -> bool:
 
 class SearchEngine:
     def __init__(self, device: str | None = None, index_dir: Path = SEARCH_INDEX_DIR, models: EmbeddingModels | None = None,
-                 image_embeddings_dir: Path | None = IMAGE_EMBEDDINGS_DIR) -> None:
+                 image_embeddings_dir: Path | None = IMAGE_EMBEDDINGS_DIR, *, weights=None, records_path=None, reranker=None) -> None:
         import torch
+        from threading import Lock
+
+        self.weights = dict(WEIGHTS if weights is None else weights)
+        self.reranker = reranker
+        self._rank_lock = Lock()
 
         images = json.loads((index_dir / "images.json").read_text(encoding="utf-8"))
         self.image_ids = images["ids"]
@@ -122,7 +127,7 @@ class SearchEngine:
         self.persons = json.loads((index_dir / "persons.json").read_text(encoding="utf-8"))
         self.scene_sentences = json.loads((index_dir / "scene_sentences.json").read_text(encoding="utf-8"))
         self.records = {}
-        with open(EXPORTS_DIR / "castle_dataset.jsonl", encoding="utf-8") as f:
+        with open(records_path or EXPORTS_DIR / "castle_dataset.jsonl", encoding="utf-8") as f:
             for line in f:
                 record = json.loads(line)
                 if record["image_id"] in self.image_row:
@@ -207,7 +212,7 @@ class SearchEngine:
             for k in range(len(clauses)):
                 crop_score = np.zeros(len(self.persons))
                 crop_score[self.person_has_crop] = zscore(crop_similarity[k][self.person_has_crop])
-                scores[k] += WEIGHTS["person_crop"] * crop_score
+                scores[k] += self.weights["person_crop"] * crop_score
         for k, clause in enumerate(clauses):
             if clause.get("gender"):
                 scores[k] -= WRONG_GENDER_PENALTY * ((self.person_gender != "") & (self.person_gender != clause["gender"]))
@@ -238,12 +243,12 @@ class SearchEngine:
         Trả (điểm từng ảnh, điểm từng thành phần, chỉ số KEEP_AFTER_LAYER1 ảnh cao nhất)."""
         parts = {"count": self._people_count_score(parsed),
                  "name": sum((self.images_with_name[name] for name in parsed["names"]), np.zeros(len(self.image_ids))),
-                 "scene": (WEIGHTS["bm25_vi"] * zscore(self.bm25_image_vi.score(tokenize(" ".join(parsed["sentences"]))))
-                           + WEIGHTS["bm25_en"] * zscore(self.bm25_image_en.score(tokenize(" ".join(encoded["english_sentences"]))))
-                           + WEIGHTS["sentence_similarity"] * zscore(self._scene_similarity(encoded["sentence_vectors"]))) / 3,
+                 "scene": (self.weights["bm25_vi"] * zscore(self.bm25_image_vi.score(tokenize(" ".join(parsed["sentences"]))))
+                           + self.weights["bm25_en"] * zscore(self.bm25_image_en.score(tokenize(" ".join(encoded["english_sentences"]))))
+                           + self.weights["sentence_similarity"] * zscore(self._scene_similarity(encoded["sentence_vectors"]))) / 3,
                  "image": self._image_similarity(encoded["whole_query_vector"], encoded["sentence_vectors"])}
-        count_weight = WEIGHTS["people_count_exact" if parsed["count"] is not None else "people_count"]
-        scores = count_weight * parts["count"] + WEIGHTS["name"] * parts["name"] + parts["scene"] + WEIGHTS["image"] * parts["image"]
+        count_weight = self.weights["people_count_exact" if parsed["count"] is not None else "people_count"]
+        scores = count_weight * parts["count"] + self.weights["name"] * parts["name"] + parts["scene"] + self.weights["image"] * parts["image"]
         return scores, parts, np.argsort(-scores)[:KEEP_AFTER_LAYER1]
 
     def layer2(self, parsed: dict, encoded: dict, layer1_scores: np.ndarray, kept_after_layer1: np.ndarray) -> tuple[np.ndarray, np.ndarray, dict, np.ndarray]:
@@ -267,7 +272,7 @@ class SearchEngine:
                 matches[image] = [{"clause": c["text"], "person": self.persons[persons_here[j]]["id"], "tag": self.persons[persons_here[j]]["tag"],
                                    "box": self.persons[persons_here[j]]["box"]} if j is not None else {"clause": c["text"], "person": None}
                                   for c, j in zip(parsed["people"], assigned)]
-            scores[kept_after_layer1] = layer1_scores[kept_after_layer1] + WEIGHTS["person_match"] * zscore(person_match[kept_after_layer1])
+            scores[kept_after_layer1] = layer1_scores[kept_after_layer1] + self.weights["person_match"] * zscore(person_match[kept_after_layer1])
         kept_after_layer2 = kept_after_layer1[np.argsort(-scores[kept_after_layer1])][:KEEP_AFTER_LAYER2]
         return scores, person_match, matches, kept_after_layer2
 
@@ -279,10 +284,17 @@ class SearchEngine:
             kept = kept_after_layer2
             scene_detail[kept] = (zscore(self._scene_similarity(encoded["scene_vectors"])[kept])
                                   + zscore(self.bm25_image_vi.score(tokenize(" ".join(parsed["scene"])))[kept])) / 2
-            scores[kept] = layer2_scores[kept] + WEIGHTS["scene_detail"] * scene_detail[kept]
+            scores[kept] = layer2_scores[kept] + self.weights["scene_detail"] * scene_detail[kept]
         return scores, scene_detail
 
     def search(self, query: str, top: int = 200, edits: dict | None = None) -> dict:
+        if self.reranker is None:
+            return self._search(query, top, edits)
+        # A request owns the GPU through all embedding and crop stages.
+        with self._rank_lock:
+            return self._search(query, top, edits)
+
+    def _search(self, query: str, top: int, edits: dict | None) -> dict:
         """edits: bản tách đề người dùng sửa tay trên web (xem `apply_edits`); None = tự tách."""
         parsed = parse_query(query, self.known_names)
         if edits is not None and parsed["sentences"]:
@@ -299,6 +311,14 @@ class SearchEngine:
         passed_layer1[kept_after_layer1], passed_layer2[kept_after_layer2] = True, True
         final_scores = np.where(passed_layer2, layer3_scores, np.where(passed_layer1, layer2_scores, layer1_scores))
         order = np.lexsort((-final_scores, ~passed_layer1, ~passed_layer2))   # qua lớp 3 > dừng ở lớp 2 > còn lại
+        ranking_profile = "hybrid"
+        if self.reranker is not None:
+            ranker_parsed = None if edits is None else parsed
+            preferred = self.reranker.rank(query, ranker_parsed)
+            ordered = dict.fromkeys(self.image_row[image] for image in preferred)
+            ordered.update(dict.fromkeys(order))
+            order = list(ordered)
+            ranking_profile = "crop_top40"
         results = []
         for image in order[:top]:
             results.append({"id": self.image_ids[image], "score": round(float(final_scores[image]), 3),
@@ -308,7 +328,7 @@ class SearchEngine:
                                                   "image": round(float(layer1_parts["image"][image]), 2),
                                                   "person": round(float(person_match[image]), 2), "final": round(float(scene_detail[image]), 2)}}})
         return {"sentences": parsed["sentences"], "english": encoded["english_sentences"], "names": parsed["names"], "parsed": parsed,
-                "layers": [len(self.image_ids), len(kept_after_layer1), len(kept_after_layer2)], "results": results}
+                "layers": [len(self.image_ids), len(kept_after_layer1), len(kept_after_layer2)], "results": results, "ranking_profile": ranking_profile}
 
     def rank_of(self, query: str, answers: set[str]) -> int:
         """Hạng (từ 1) của ảnh đúng đầu tiên; dùng cho đánh giá."""

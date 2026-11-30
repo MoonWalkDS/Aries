@@ -22,7 +22,11 @@ _LOCATION_PREFIX = re.compile(
     rf"^(?:phia|o|ben|gan|canh|tren|trong|sau|truoc)\b[^,]{{0,40}}?\b"
     rf"(?:co\s+(?={_NUMBER}\s+nguoi\b)|la\s+(?=(?:{_NUMBER}\s+)?(?:nguoi|dan ong|phu nu)\b))"
 )
+_ARCHIVE_LOCATION_PREFIX = re.compile(
+    rf"^(?:phia|o|ben|gan|canh|tren|trong|sau|truoc)\b[^,]{{0,40}}?\bco\s+(?={_NUMBER}\s+nguoi\b)"
+)
 _ONLY_ONE_PERSON = re.compile(r"^chi (?:co )?mot (?:nguoi\b|minh\b)")
+_LEGACY_ONLY_ONE_PERSON = re.compile(r"^chi (?:co )?mot nguoi\b")
 _NOBODY_ELSE = re.compile(r"^(?:trong bep )?khong (?:co )?(?:ai|nguoi nao) khac\b")
 _COUNT_IN_SENTENCE = re.compile(rf"(?<!\w)co\s+{_NUMBER}\s+nguoi\b")                          # "ảnh bếp có 3 người" giữa câu
 _TOTAL_WITH_HIDDEN = re.compile(rf"(?<!\w)co\s+{_NUMBER}\s+nguoi[^.]{{0,40}}?va\s+{_NUMBER}\s+nguoi\s+bi\s+che")  # "có 3 người rõ và 2 người bị che" = tổng 5
@@ -55,29 +59,37 @@ def _is_photo_subject(text: str) -> bool:
     return bool(words) and words[0] in _PHOTO_WORDS
 
 
-def _starts_with_person(text: str, known_names: list[str]) -> bool:
+def _starts_with_person(text: str, known_names: list[str], normalize_location: bool = True) -> bool:
     if _is_photo_subject(text):
         return False
-    plain = _LOCATION_PREFIX.sub("", remove_accents(text).strip())
+    plain = remove_accents(text).strip()
+    if normalize_location:
+        plain = _LOCATION_PREFIX.sub("", plain)
     return bool(_SINGLE_SUBJECT.match(plain)) or any(plain.startswith(remove_accents(n)) for n in known_names)
 
 
-def _split_clauses(sentence: str, known_names: list[str]) -> list[str]:
+def _split_clauses(sentence: str, known_names: list[str], normalize_location: bool = True) -> list[str]:
     """Tách "Một người mặc áo xanh, người kia mặc áo caro" thành hai vế; chỉ tách khi vế sau có chủ ngữ người."""
     parts = re.split(r"\s*[,;]\s*|\s+(?:và|còn|va)\s+", sentence)
     clauses = [parts[0]]
     for part in parts[1:]:
-        if _starts_with_person(part, known_names) and not _OTHER_PEOPLE.match(remove_accents(part)):
+        if _starts_with_person(part, known_names, normalize_location) and not _OTHER_PEOPLE.match(remove_accents(part)):
             clauses.append(part)
         else:
             clauses[-1] = f"{clauses[-1]}, {part}"
     return clauses
 
 
-def parse_query(text: str, known_names: list[str]) -> dict:
+def parse_query(text: str, known_names: list[str], *, profile: str = "current") -> dict:
     """Trả dict (giữ nguyên khoá vì web hiển thị):
     sentences, names, count (số người nêu rõ hoặc None), count_min, people [{text, gender, name}],
-    group ({text, n} hoặc None), scene [cụm-cảnh]."""
+    group ({text, n} hoặc None), scene [cụm-cảnh].
+    Các profile archive và legacy giữ cách tách đề của hai cấu hình hybrid cũ."""
+    if profile not in ("current", "archive", "legacy"):
+        raise ValueError(f"Unknown rule parser profile: {profile}")
+    normalize_location = profile == "current"
+    location_pattern = _LOCATION_PREFIX if normalize_location else _ARCHIVE_LOCATION_PREFIX
+    only_one = _LEGACY_ONLY_ONE_PERSON if profile == "legacy" else _ONLY_ONE_PERSON
     sentences = split_sentences(text)
     parsed = {"sentences": sentences, "names": find_names(" ".join(sentences), known_names), "count": None, "count_min": 0,
               "people": [], "group": None, "scene": []}
@@ -85,21 +97,23 @@ def parse_query(text: str, known_names: list[str]) -> dict:
     for sentence_index, sentence in enumerate(sentences):
         # Tổng "3 người rõ và 2 người bị che" phải đếm trước khi tách câu theo "và",
         # nếu không mỗi vế sẽ được đọc thành một nhóm riêng và tổng số người sai.
-        if parsed["count"] is None and (hidden := _TOTAL_WITH_HIDDEN.search(remove_accents(sentence))):
+        if profile != "legacy" and parsed["count"] is None and (hidden := _TOTAL_WITH_HIDDEN.search(remove_accents(sentence))):
             parsed["count"] = _to_number(hidden.group(1)) + _to_number(hidden.group(2))
-        for clause in _split_clauses(sentence, known_names):
+        for clause in _split_clauses(sentence, known_names, normalize_location):
             subject = unicodedata.normalize("NFC", clause).strip()
             plain = remove_accents(subject)
-            if location := _LOCATION_PREFIX.match(plain):
-                subject, plain = subject[location.end():], plain[location.end():]
+            if location := location_pattern.match(plain):
+                plain = plain[location.end():]
+                if normalize_location:
+                    subject = subject[location.end():]
             if _ZERO_PEOPLE.search(plain) and not _NOBODY_ELSE.match(plain):
                 parsed["count"] = 0
                 parsed["scene"].append(clause)
                 continue
-            if parsed["count"] is None and (hidden := _TOTAL_WITH_HIDDEN.search(plain)):
+            if profile != "legacy" and parsed["count"] is None and (hidden := _TOTAL_WITH_HIDDEN.search(plain)):
                 parsed["count"] = _to_number(hidden.group(1)) + _to_number(hidden.group(2))
             plural = _PLURAL_SUBJECT.match(plain)
-            if not plural and parsed["count"] is None and not _starts_with_person(clause, known_names) and (in_sentence := _COUNT_IN_SENTENCE.search(plain)):
+            if not plural and parsed["count"] is None and not _starts_with_person(clause, known_names, normalize_location) and (in_sentence := _COUNT_IN_SENTENCE.search(plain)):
                 parsed["count"] = _to_number(in_sentence.group(1))
                 parsed["scene"].append(clause)
                 continue
@@ -109,7 +123,7 @@ def parse_query(text: str, known_names: list[str]) -> dict:
                 parsed["scene"].append(clause)
             elif plural_count >= 2:                                                # "phía xa có ba người…" = n người nữa
                 parsed["group"] = {"text": clause, "n": plural_count}
-            elif _ONLY_ONE_PERSON.match(plain):
+            elif only_one.match(plain):
                 if parsed["people"]:
                     total_is_exact = True
                 else:
@@ -122,7 +136,7 @@ def parse_query(text: str, known_names: list[str]) -> dict:
                 parsed["group"] = {"text": f"{group['text']} {clause}".strip(), "n": group["n"]}
             elif _CONTINUES_PREVIOUS.match(plain) and parsed["people"]:
                 parsed["people"][-1]["text"] += f" {clause}"
-            elif (_starts_with_person(plain, known_names) and not _is_photo_subject(clause)) or _CONTINUES_PREVIOUS.match(plain):
+            elif (_starts_with_person(plain, known_names, normalize_location) and not _is_photo_subject(clause)) or _CONTINUES_PREVIOUS.match(plain):
                 parsed["people"].append({"text": clause, "gender": detect_gender(subject) or plural_gender, "name": None})
             else:
                 parsed["scene"].append(clause)

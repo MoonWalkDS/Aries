@@ -7,6 +7,7 @@ Cấu hình DRES (.env) sửa được ngay trên trang; nút "Truy vấn lại"
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -36,6 +37,19 @@ CONFIG = {"DRES_URL": ("DRES_URL", "https://dres.2hbread.com/api/v2"), "DRES_USE
           "DRES_PASSWORD": ("PASSWORD", None), "DRES_COLLECTION": ("COLLECTION", "castle5000"),
           "DRES_ITEM_PREFIX": ("ITEM_PREFIX", "day1_Kitchen_"), "DRES_EVALUATION_ID": ("EVALUATION_ID", None),
           "DRES_SESSION_ID": ("SESSION_ID", None)}
+FILTER_MODES = ("soft", "hard")
+
+
+def resolve_filter_mode(argv: list[str] | None = None, environ: dict[str, str] | None = None) -> str:
+    """Chế độ lọc: cờ --soft/--hard (cờ sau thắng), rồi ARIES_FILTER_MODE, mặc định hard."""
+    args = list(sys.argv[1:] if argv is None else argv)
+    env = os.environ if environ is None else environ
+    mode = next((arg[2:].lower() for arg in reversed(args) if arg.lower() in ("--soft", "--hard")), None)
+    if mode is None:
+        mode = (env.get("ARIES_FILTER_MODE") or "hard").strip().lower()
+    if mode not in FILTER_MODES:
+        raise ValueError(f"ARIES_FILTER_MODE không hợp lệ: {mode!r}; dùng 'soft' hoặc 'hard'.")
+    return mode
 
 
 def get_config() -> dict:
@@ -229,8 +243,14 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    try:
+        filter_mode = resolve_filter_mode()
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    ghi_chu = "bỏ ảnh không khớp bộ lọc tay" if filter_mode == "hard" else "cộng điểm cho ảnh khớp bộ lọc tay"
+    print(f"Chế độ lọc: {filter_mode} ({ghi_chu})")
     print("Đang nạp model (khoảng 1–2 phút)...")
-    SEARCH = SearchEngine()
+    SEARCH = SearchEngine(filter_mode=filter_mode)
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     print(f"Sẵn sàng: http://127.0.0.1:{PORT}  (Ctrl+C để tắt)")
     if "--no-browser" not in sys.argv:

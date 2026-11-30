@@ -141,3 +141,29 @@ def test_manual_filters_apply_before_cutoff_and_to_full_results(engine, monkeypa
     assert {item["id"] for item in result["results"]} == expected
     assert result["layers"][1:] == [len(expected)] * 2
     assert engine.search(query, edits={**edits, "hour_filter": "00"})["results"] == []
+
+
+def test_soft_manual_filters_score_without_excluding_images(engine, monkeypatch):
+    monkeypatch.setattr(engine, "filter_mode", "soft", raising=False)
+    counts = np.full(len(engine.image_ids), 5)
+    counts[:2] = [3, 4]
+    monkeypatch.setattr(engine, "people_count_detector", counts)
+    monkeypatch.setattr(engine, "people_count_teacher", counts)
+    edits = {"hour_filter": "00", "count_min": 2, "count_max": 3, "names": []}
+    result = engine.search("Bếp.", top=len(engine.image_ids), edits=edits)
+    by_id = {item["id"]: item for item in result["results"]}
+    assert set(by_id) == set(engine.image_ids)
+    assert by_id[engine.image_ids[0]]["explain"]["parts"]["count"] == 1
+    assert by_id[engine.image_ids[1]]["explain"]["parts"]["count"] == 0.5
+
+
+def test_soft_hour_adds_a_score_bonus(engine, monkeypatch):
+    from query_parser import parse_query
+
+    monkeypatch.setattr(engine, "filter_mode", "soft", raising=False)
+    parsed = parse_query("Bếp.", engine.known_names)
+    encoded = engine._encode_query(parsed)
+    base, _, _ = engine.layer1(parsed, encoded)
+    hour = engine.image_ids[0].split("_", 1)[0]
+    with_hour, _, _ = engine.layer1({**parsed, "hour_filter": hour}, encoded)
+    assert with_hour[0] > base[0]

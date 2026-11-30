@@ -111,7 +111,11 @@ def _mentions_action(clause_no_accent: str, action: str | None) -> bool:
 
 class SearchEngine:
     def __init__(self, device: str | None = None, index_dir: Path = SEARCH_INDEX_DIR, models: EmbeddingModels | None = None,
-                 image_embeddings_dir: Path | None = IMAGE_EMBEDDINGS_DIR, *, weights=None, records_path=None, reranker=None) -> None:
+                 image_embeddings_dir: Path | None = IMAGE_EMBEDDINGS_DIR, *, weights=None, records_path=None,
+                 reranker=None, filter_mode: str = "hard") -> None:
+        if filter_mode not in ("soft", "hard"):
+            raise ValueError("filter_mode phải là soft hoặc hard")
+        self.filter_mode = filter_mode
         import torch
         from threading import Lock
 
@@ -198,6 +202,10 @@ class SearchEngine:
         if parsed["count"] is not None:
             gap = np.abs(both_sources - parsed["count"]).min(0)   # khớp một trong hai nguồn là đủ; lệch 1 chỉ còn chút điểm
             return np.where(gap == 0, 1.0, np.where(gap == 1, 0.25, 0.0))
+        minimum, maximum = parsed.get("count_filter", (None, None))
+        if self.filter_mode == "soft" and maximum is not None:
+            gap = np.maximum((minimum or 0) - both_sources, both_sources - maximum).min(axis=0)
+            return np.where(gap <= 0, 1.0, np.where(gap == 1, 0.5, 0.0))
         if parsed["count_min"]:
             most = both_sources.max(0)
             return np.where(most >= parsed["count_min"], 1.0, np.where(most >= parsed["count_min"] - 1, 0.5, 0.0))
@@ -249,6 +257,8 @@ class SearchEngine:
                  "image": self._image_similarity(encoded["whole_query_vector"], encoded["sentence_vectors"])}
         count_weight = self.weights["people_count_exact" if parsed["count"] is not None else "people_count"]
         scores = count_weight * parts["count"] + self.weights["name"] * parts["name"] + parts["scene"] + self.weights["image"] * parts["image"]
+        if self.filter_mode == "soft" and (hour := parsed.get("hour_filter")):
+            scores += self._hour_matches(hour)
         order = np.argsort(-scores)
         if eligible is not None:
             order = order[eligible[order]]
@@ -297,7 +307,13 @@ class SearchEngine:
         with self._rank_lock:
             return self._search(query, top, edits)
 
+    def _hour_matches(self, hour):
+        start, end = hour[:2], hour[-2:]
+        return np.array([start <= image.split("_", 1)[0] <= end for image in self.image_ids], dtype=bool)
+
     def _eligible_images(self, parsed):
+        if self.filter_mode == "soft":
+            return None
         hour = parsed.get("hour_filter")
         minimum, maximum = parsed.get("count_filter", (None, None))
         required_names = parsed.get("required_names", ())
@@ -305,8 +321,7 @@ class SearchEngine:
             return None
         eligible = np.ones(len(self.image_ids), dtype=bool)
         if hour:
-            start, end = hour[:2], hour[-2:]
-            eligible &= [start <= image.split("_", 1)[0] <= end for image in self.image_ids]
+            eligible &= self._hour_matches(hour)
         if minimum is not None or maximum is not None:
             counts = np.stack([self.people_count_detector, self.people_count_teacher])
             eligible &= ((counts >= (minimum if minimum is not None else 0))

@@ -35,6 +35,8 @@ Cần: Python 3.12 (tick "Add to PATH" khi cài), Node.js 18+ nếu dùng viewer
    .\tools\run_app.bat
    ```
 
+Launcher hỏi chế độ lọc: **soft** (ảnh không khớp bộ lọc tay vẫn hiện, chỉ bị trừ điểm) hoặc **hard** (ảnh không khớp bị loại hẳn trước khi xếp hạng). Để chạy không hỏi, truyền `--soft` hoặc `--hard`, ví dụ `.\tools\run_app.bat --hard --no-browser`; biến môi trường `ARIES_FILTER_MODE` hợp lệ cũng được dùng lại.
+
 Trên trang: điền tài khoản DRES ở mục **Cấu hình DRES** (lưu vào `.env`), dán đề rồi bấm **Tìm**, hoặc bấm
 **Truy vấn lại** để lấy đề đang chạy trên DRES. Dòng dưới ô nhập cho thấy engine hiểu đề thế nào (số người, từng
 người, cảnh) và số ảnh còn lại sau mỗi lớp. Bấm ảnh để xem lớn; người được ghép với đề có khung xanh. **Nộp** hỏi
@@ -74,7 +76,7 @@ requirements.txt         thư viện máy local (setup.bat cài)
 |---|---|
 | `setup.bat` | Tạo `.venv`, cài thư viện (torch CUDA nếu có GPU NVIDIA), cài viewer, tạo `.env` từ `.env.example` |
 | `download_data.bat` | Tải `data/` từ HF. Không tham số thì hỏi; hoặc `--images download`, `--images skip`, `--images D:\anh` |
-| `run_app.bat` | Web truy vấn + nộp DRES. Tự dựng chỉ mục nếu chưa có. `--no-browser` để không mở trình duyệt |
+| `run_app.bat` | Web truy vấn + nộp DRES. Tự dựng chỉ mục nếu chưa có. Hỏi soft/hard filtering (hoặc `--soft` / `--hard`); `--no-browser` để không mở trình duyệt |
 | `run_viewer.bat` | Viewer duyệt và sửa nhãn ở http://127.0.0.1:5173 (xem `labeling/label_viewer/README.md`) |
 | `build_index.bat` | Dựng lại chỉ mục truy vấn sau khi caption hoặc nhãn đổi |
 | `run_tests.bat` | Chạy toàn bộ test (pytest + viewer) |

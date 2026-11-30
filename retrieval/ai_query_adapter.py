@@ -4,9 +4,12 @@ import re
 import requests
 
 from ai_parser import openai_parser
+from ai_parser.metadata_rewrite import validated_rewrite
 from ai_parser.query_pipeline import LlamaServerParser
 from common import find_names
+from person_label_notes import description_label, equivalent_labels
 from query_parser import detect_gender, parse_query, person_subject
+from shirt_color_filter import color_requirements
 
 
 class QueryParserError(RuntimeError):
@@ -33,7 +36,33 @@ def _person_count(value) -> int:
     return value
 
 
-def parse_ai_query(query: str, known_names: list[str], *, use_openai: bool = False) -> dict:
+def _label_hints(items, ids, person, catalog, source_size):
+    required = color_requirements({"people": [person]})
+    proposed = [description_label(person["text"])]
+    for item in items if isinstance(items, list) else []:
+        try:
+            if _segment_ids(item["segments"], source_size) != ids or not isinstance(item["labels"], list):
+                continue
+        except (ValueError, KeyError, TypeError):
+            continue
+        proposed.extend(item["labels"])
+
+    hints = []
+    for label in proposed:
+        if not isinstance(label, str) or label not in catalog:
+            continue
+        for equivalent in sorted(equivalent_labels(label)):
+            colors = set(catalog.get(equivalent, []))
+            if (equivalent in catalog and equivalent not in hints
+                    and all(options & colors for requirement in required for options in requirement)):
+                hints.append(equivalent)
+        if len(hints) >= 3:
+            break
+    return hints
+
+
+def parse_ai_query(query: str, known_names: list[str], *, use_openai: bool = False, rewrite: bool = False,
+                   label_catalog=None) -> dict:
     rule = parse_query(query, known_names, include_count_origin=True)
     explicit_count = None if rule.pop("count_from_opening_group") else rule["count"]
     if not rule["sentences"]:
@@ -42,7 +71,11 @@ def parse_ai_query(query: str, known_names: list[str], *, use_openai: bool = Fal
     fragments = [part for sentence in rule["sentences"] for part in _FRAGMENT_BREAK.split(sentence) if part]
     source = dict(enumerate(fragments, 1))
     try:
-        result = openai_parser.parse(fragments) if use_openai else LlamaServerParser().parse(fragments)
+        if use_openai:
+            result = (openai_parser.parse(fragments, rewrite=True, label_catalog=label_catalog)
+                      if rewrite else openai_parser.parse(fragments))
+        else:
+            result = LlamaServerParser().parse(fragments)
     except openai_parser.OpenAIQueryError as exc:
         raise QueryParserError(str(exc)) from None
     except requests.RequestException:
@@ -63,7 +96,12 @@ def parse_ai_query(query: str, known_names: list[str], *, use_openai: bool = Fal
             description = " ".join(source[i] for i in sorted(ids))
             names = find_names(description, known_names)
             subject, _ = person_subject(description)
-            people.append({"text": description, "gender": detect_gender(subject), "name": names[0] if names else None})
+            person_info = {"text": description, "gender": detect_gender(subject), "name": names[0] if names else None}
+            if use_openai and rewrite and label_catalog:
+                hints = _label_hints(result.get("person_labels"), ids, person_info, label_catalog, len(source))
+                if hints:
+                    person_info["label_hints"] = hints
+            people.append(person_info)
         group = result["group"]
         if group is not None:
             ids = _segment_ids(group["segments"], len(source))
@@ -108,4 +146,6 @@ def parse_ai_query(query: str, known_names: list[str], *, use_openai: bool = Fal
 
     if fallback:
         parsed["parser_fallback"] = fallback
+    if use_openai and rewrite and (metadata := validated_rewrite(result.get("metadata_query"), fragments)):
+        parsed["metadata_query"] = metadata
     return parsed

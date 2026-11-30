@@ -85,10 +85,13 @@ Mỗi file tự chuyển về gốc repo rồi gọi một lệnh Python/Node, n
 
 ## Chọn parser trên v3
 
-Chạy `tools\run_app.bat` và nhấn `1` hoặc `2`. Cả hai lựa chọn dùng chung bộ xếp hạng ảnh, đồng thời áp dụng cho **Tách đề** và **Tìm ảnh**.
+Chạy `tools\run_app.bat` và chọn chế độ dùng cho **Tách đề** và **Tìm ảnh**.
 
 - `1` dùng Qwen 4B local. App dùng llama.cpp đang chạy trên cổng `8081` hoặc tự khởi động từ thư mục `.cache/ai-parser/`. Có thể chỉ định đường dẫn qua `ARIES_SLM_SERVER`, `ARIES_SLM_MODEL` và cổng qua `ARIES_SLM_PORT`.
 - `2` dùng OpenAI `gpt-6.2-sol`. Sao chép `.env.openai.example` thành `.env.openai` ở thư mục gốc của `v3` và điền giá trị `OPENAI_API_KEY`. Trình tách đề gửi văn bản đã đánh số đoạn đến OpenAI.
+- `3` dùng OpenAI với cùng cấu hình API để viết lại theo metadata, gợi ý nhãn người và lọc cứng theo màu áo tách được. Nếu chưa có `metadata/metadata.json`, hãy chạy `.venv\Scripts\python.exe retrieval\build_metadata.py` sau khi chuẩn bị dữ liệu.
+
+Trong **Sửa biến tách đề**, bạn có thể nhập giờ ghi hình (`09` hoặc `09-11`), đặt số người tối thiểu và tối đa, chọn các nhãn phải có trong ảnh và gán một nhãn cho từng cụm người. Ô khung giờ để trống mặc định.
 
 Để đối chứng theo luật trên cùng index và bộ xếp hạng, khởi tạo `SearchEngine(parser_mode="rule")` trong mã benchmark.
 

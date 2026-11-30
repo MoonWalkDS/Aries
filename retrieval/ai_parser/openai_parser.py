@@ -5,7 +5,9 @@ from pathlib import Path
 
 import requests
 from dotenv import dotenv_values
+from person_label_notes import PERSON_LABEL_PROMPT
 
+from .metadata_rewrite import REWRITE_PROMPT, REWRITE_SCHEMA, person_label_schema
 from .query_pipeline import QUERY_SCHEMA, SYSTEM_PROMPT, numbered_query
 
 KEY_FILE = Path(__file__).resolve().parents[2] / ".env.openai"
@@ -24,17 +26,37 @@ def api_key() -> str:
     return key
 
 
-def parse(segments: list[str]) -> dict:
+def parse(segments: list[str], *, rewrite: bool = False, label_catalog=None) -> dict:
+    schema, prompt, name = QUERY_SCHEMA, SYSTEM_PROMPT, "query_parse"
+    if rewrite:
+        schema = {
+            **schema,
+            "properties": {**schema["properties"], "metadata_query": REWRITE_SCHEMA},
+            "required": [*schema["required"], "metadata_query"],
+        }
+        prompt += REWRITE_PROMPT
+        name = "query_parse_metadata"
+        if label_catalog:
+            schema["properties"]["person_labels"] = person_label_schema(label_catalog)
+            schema["required"].append("person_labels")
+            prompt += (
+                "\nĐiền person_labels cho từng người có đủ bằng chứng. Dùng chính mảng segments của người đó "
+                "trong people, kèm 0-3 nhãn có sẵn phù hợp. Ưu tiên màu áo và tên nêu trong câu. "
+                "Loại áo có thể bị nhầm. Khi nhiều nhãn đều có thể đúng, đừng khẳng định một người duy nhất. "
+                "Danh mục nhãn người và màu áo trong chỉ mục: "
+                + json.dumps(label_catalog, ensure_ascii=False)
+                + PERSON_LABEL_PROMPT
+            )
     try:
         response = requests.post(
             "https://api.openai.com/v1/responses",
             headers={"Authorization": f"Bearer {api_key()}"},
             json={
                 "model": MODEL,
-                "input": [{"role": "developer", "content": SYSTEM_PROMPT},
+                "input": [{"role": "developer", "content": prompt},
                           {"role": "user", "content": numbered_query(segments)}],
-                "text": {"format": {"type": "json_schema", "name": "query_parse",
-                                    "schema": QUERY_SCHEMA, "strict": True}},
+                "text": {"format": {"type": "json_schema", "name": name,
+                                    "schema": schema, "strict": True}},
                 "reasoning": {"effort": "low"},
                 "max_output_tokens": 2048,
                 "store": False,

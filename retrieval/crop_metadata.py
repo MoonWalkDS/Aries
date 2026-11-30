@@ -8,6 +8,7 @@ import numpy as np
 
 from common import remove_accents
 from grounded_match import COLORS, NOUNS, graph_requests
+from shirt_color_filter import matches_colors, metadata_colors
 
 
 ZONES = {
@@ -87,9 +88,32 @@ class MetadataConstraints:
     def __init__(self, path):
         records = json.loads(Path(path).read_text(encoding="utf-8"))
         self.images = {Path(image).stem: indexed_metadata(row) for image, row in records.items()}
+        self.shirt_colors = {}
+        label_catalog = {}
+        for image, row in records.items():
+            colors = []
+            for person in row.get("nguoi", []):
+                shirt = metadata_colors((person.get("ngoai_hinh") or {}).get("top_color"))
+                colors.append(shirt)
+                if label := person.get("ten"):
+                    label_catalog.setdefault(label, set()).update(shirt)
+            self.shirt_colors[Path(image).stem] = colors
+        self.label_catalog = {label: sorted(colors) for label, colors in sorted(label_catalog.items())}
+
+    def color_compatible_ids(self, requirements):
+        return {image for image, colors in self.shirt_colors.items() if matches_colors(requirements, colors)}
 
     def score(self, parsed, image_ids):
         objects, persons = query_constraints(parsed)
+        return self._score(objects, persons, image_ids)
+
+    def score_rewrite(self, parsed, image_ids):
+        cues = parsed.get("metadata_query", {})
+        objects = {(item["zone"], item["object"]) for item in cues.get("object_zones", [])}
+        persons = {(item["zone"], item["color"]) for item in cues.get("person_zones", [])}
+        return self._score(objects, persons, image_ids)
+
+    def _score(self, objects, persons, image_ids):
         total = len(objects) + len(persons)
         scores = np.zeros(len(image_ids), dtype=np.float64)
         if not total:

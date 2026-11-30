@@ -253,7 +253,10 @@ if __name__ == "__main__":
                 raise SystemExit(f"Không khởi động được Qwen 4B. {exc}") from None
         print("Đang nạp model xếp hạng ảnh (khoảng 1–2 phút)...")
         try:
-            SEARCH = SearchEngine(parser_mode=selected_parser or "slm")
+            SEARCH = SearchEngine(
+                parser_mode=selected_parser or "slm",
+                query_rewrite=os.environ.get("ARIES_OPENAI_QUERY_REWRITE") == "1",
+            )
         except QueryParserError as exc:
             raise SystemExit(str(exc)) from None
         with ThreadingHTTPServer(("127.0.0.1", PORT), Handler) as server:

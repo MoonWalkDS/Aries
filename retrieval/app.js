@@ -133,6 +133,7 @@ async function search(parsed) {
   let r;
   try {
     r = await api('/api/search', { q, top: S.get('search.top'), ...(parsed ? { parsed } : {}) });
+    await namesReady;
   } catch (e) {
     if (my === st.searching) { $('info').textContent = ''; render(); toast(e.message || 'Lỗi tìm kiếm', 'bad'); }
     return;
@@ -150,11 +151,15 @@ async function parseOnly() {
   const q = $('q').value.trim();
   if (!q) { $('q').focus(); return; }
   let r;
-  try { r = await api('/api/parse', { q }); } catch (e) { toast(e.message || 'Lỗi tách đề', 'bad'); return; }
+  try { r = await api('/api/parse', { q }); await namesReady; } catch (e) { toast(e.message || 'Lỗi tách đề', 'bad'); return; }
   st.lastQuery = q; st.parsed = r.parsed || null; st.edited = false; st.english = []; st.layers = [];
   $('info').textContent = '';
   renderInfo(); renderEditor(true);
   toast('Đã tách đề. Sửa nếu cần rồi bấm "Tìm lại với bản đã sửa".', '', 3500);
+}
+
+function countBounds(parsed) {
+  return parsed.count_filter ?? [parsed.count ?? (parsed.count_min || null), parsed.count ?? parsed.count_max ?? null];
 }
 
 function renderInfo() {
@@ -166,7 +171,10 @@ function renderInfo() {
   const head = [];
   if (S.get('parse.showLayers') && st.layers.length) head.push(`<b>Lớp:</b> ${st.layers.join(' → ')} ảnh`);
   if (S.get('parse.showClauses')) {
-    head.push(`<b>số người:</b> ${pq.count ?? ('≥' + (pq.count_min || 0))}`);
+    const [min, max] = countBounds(pq);
+    const bounds = min === max ? min : min === null ? '≤' + max : max === null ? '≥' + min : min + '–' + max;
+    if (bounds !== null) head.push(`<b>số người:</b> ${bounds}`);
+    if (pq.hour_filter) head.push(`<b>giờ:</b> ${esc(pq.hour_filter)}`);
     if (pq.names?.length) head.push(`<b>tên:</b> ${esc(pq.names.join(', '))}`);
   }
   if (head.length) parts.push(`<div>${head.join(' · ')}</div>`);
@@ -186,25 +194,33 @@ function renderEditor(force) {
   if (box.hidden) { measureHeader(); return; }
   if (mode === 'open' || force) box.open = true;
   const pq = st.parsed;
+  const labels = [...new Set([...st.names, ...(pq.names || []), ...(pq.people || []).map((p) => p.name).filter(Boolean)])];
+  const checked = new Set(pq.required_names ?? pq.names ?? []);
+  const options = (selected) => '<option value="">Không chọn</option>' + labels.map((label) =>
+    `<option value="${esc(label)}"${label === selected ? ' selected' : ''}>${esc(label)}</option>`).join('');
   const g = (v) => `<option value=""${!v ? ' selected' : ''}>không rõ</option><option value="male"${v === 'male' ? ' selected' : ''}>nam</option><option value="female"${v === 'female' ? ' selected' : ''}>nữ</option>`;
   const person = (p = {}) => `<div class="ed-item person">
       <label>Giới tính<select data-f="gender">${g(p.gender)}</select></label>
       <label class="wide">Mô tả<textarea data-f="text" rows="1">${esc(p.text)}</textarea></label>
-      <label>Tên<input data-f="name" list="name-list" value="${esc(p.name || '')}" placeholder="tự dò"></label>
+      <label>Tên<select data-f="name">${options(p.name)}</select></label>
       <button type="button" class="icon" data-del aria-label="Xoá người này"><svg class="i"><use href="#i-x"/></svg></button></div>`;
   const scene = (s = '') => `<div class="ed-item scene"><label>Cụm cảnh<textarea data-f="text" rows="1">${esc(s)}</textarea></label>
       <button type="button" class="icon" data-del aria-label="Xoá cụm cảnh"><svg class="i"><use href="#i-x"/></svg></button></div>`;
   const group = (gr) => `<div class="ed-item group"><label>Số người<input data-f="n" type="number" min="1" max="20" value="${gr.n}" inputmode="numeric"></label>
       <label class="wide">Mô tả nhóm<textarea data-f="text" rows="1">${esc(gr.text)}</textarea></label>
       <button type="button" class="icon" data-del aria-label="Xoá nhóm"><svg class="i"><use href="#i-x"/></svg></button></div>`;
-  const exact = pq.count !== null && pq.count !== undefined;
+  const [min, max] = countBounds(pq);
   $('ed-body').innerHTML = `
     <div class="ed-grid">
-      <label>Số người<input id="ed-count" type="number" min="0" max="20" inputmode="numeric" value="${exact ? pq.count : (pq.count_min || '')}" placeholder="không ràng buộc"></label>
-      <label>Kiểu<select id="ed-exact"><option value="1"${exact ? ' selected' : ''}>đúng k người</option><option value="0"${!exact ? ' selected' : ''}>ít nhất k người</option></select></label>
-      <label>Tên (cách nhau bằng dấu phẩy)<input id="ed-names" list="name-list" value="${esc((pq.names || []).join(', '))}"></label>
+      <label>Khung giờ<input id="ed-hour" type="text" maxlength="9" value="${esc(pq.hour_filter ?? '')}" placeholder="Ví dụ 09 hoặc 09-11"></label>
+      <label>Số người tối thiểu<input id="ed-min" type="number" min="0" max="20" inputmode="numeric" value="${min ?? ''}"></label>
+      <label>Số người tối đa<input id="ed-max" type="number" min="0" max="20" inputmode="numeric" value="${max ?? ''}"></label>
     </div>
-    <datalist id="name-list">${st.names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+    <fieldset class="ed-names" id="ed-names"><legend>Người có trong ảnh</legend>
+      <div class="ed-name-grid">${labels.map((label) => `
+        <label><input type="checkbox" value="${esc(label)}"${checked.has(label) ? ' checked' : ''}><span>${esc(label)}</span></label>
+      `).join('')}</div>
+    </fieldset>
     <div class="ed-section"><h4>Cụm người</h4><div id="ed-people">${(pq.people || []).map(person).join('')}</div>
       <div><button type="button" id="ed-add-person">+ người</button></div></div>
     <div class="ed-section"><h4>Cụm nhóm</h4><div id="ed-group">${pq.group ? group(pq.group) : ''}</div>
@@ -223,19 +239,27 @@ function renderEditor(force) {
     if (del.closest('#ed-group')) $('ed-add-group').hidden = false;
     del.closest('.ed-item').remove();
   };
-  $('ed-run').onclick = () => search(readEditor());
+  $('ed-run').onclick = () => { const edits = readEditor(); if (edits) search(edits); };
   $('ed-restore').onclick = () => search();
   measureHeader();
 }
 
 function readEditor() {
   const val = (el, f) => el.querySelector(`[data-f="${f}"]`)?.value.trim() ?? '';
-  const raw = $('ed-count').value.trim(), k = raw === '' ? null : Math.max(0, Math.min(20, parseInt(raw, 10) || 0));
-  const exact = $('ed-exact').value === '1';
+  const minInput = $('ed-min'), maxInput = $('ed-max');
+  maxInput.setCustomValidity('');
+  if (!minInput.reportValidity() || !maxInput.reportValidity()) return null;
+  const min = minInput.value === '' ? null : minInput.valueAsNumber;
+  const max = maxInput.value === '' ? null : maxInput.valueAsNumber;
+  if (min !== null && max !== null && min > max) {
+    maxInput.setCustomValidity('Số người tối đa phải lớn hơn hoặc bằng số người tối thiểu.');
+    maxInput.reportValidity();
+    return null;
+  }
   const g = $('ed-group').querySelector('.ed-item');
   return {
-    count: exact ? k : null, count_min: exact ? null : k,
-    names: $('ed-names').value.split(',').map((s) => s.trim()).filter(Boolean),
+    hour_filter: $('ed-hour').value.trim(), count_min: min, count_max: max,
+    names: [...$('ed-names').querySelectorAll('input:checked')].map((input) => input.value),
     people: [...$('ed-people').children].map((el) => ({ text: val(el, 'text'), gender: val(el, 'gender') || null, name: val(el, 'name') || null })),
     group: g ? { text: val(g, 'text'), n: Math.max(1, Math.min(20, parseInt(val(g, 'n'), 10) || 1)) } : null,
     scene: [...$('ed-scene').children].map((el) => val(el, 'text')),
@@ -587,5 +611,5 @@ $('cfgForm').onsubmit = async (e) => {
 window.addEventListener('resize', () => { measureHeader(); fitFrame(); });
 applyLook();
 startPoll();
-api('/api/names').then((n) => { st.names = Array.isArray(n) ? n : []; }).catch(() => {});
+const namesReady = api('/api/names').then((n) => { st.names = Array.isArray(n) ? n : []; }).catch(() => {});
 loadConfig().then((c) => { if (!c.DRES_USERNAME || !c.hasPassword) $('cfg').showModal(); });

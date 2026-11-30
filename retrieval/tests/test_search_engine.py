@@ -87,6 +87,56 @@ def test_search_orders_live_results_before_applying_top(engine, monkeypatch):
     assert result["results"][0]["id"] == engine.image_ids[-1]
 
 
+def test_rewrite_cues_add_scores_before_candidate_cutoff(engine, monkeypatch):
+    from types import SimpleNamespace
+
+    parsed = engine.parse_query("Trong bếp có một chiếc thớt.")
+    encoded = engine._encode_query(parsed)
+    baseline, _, _ = engine.layer1(parsed, encoded)
+    evidence = np.zeros(len(engine.image_ids))
+    evidence[0] = 1
+    monkeypatch.setattr(engine, "query_rewrite", True)
+    monkeypatch.setattr(engine, "rewrite_metadata", SimpleNamespace(
+        score_rewrite=lambda query, ids: evidence,
+    ))
+    rewritten = {**parsed, "metadata_query": {"phrases": [], "object_zones": [
+        {"segments": [1], "zone": "island", "object": "cutting board"},
+    ]}}
+    scores, _, kept = engine.layer1(rewritten, encoded)
+    np.testing.assert_allclose(scores, baseline + 0.5 * evidence)
+    assert kept.tolist() == np.argsort(-scores).tolist()
+
+
+def test_rewrite_same_person_names_match_both_without_double_counting(engine, monkeypatch):
+    first, second = "Áo thun xanh đen", "Áo khoác xanh đen có in hình"
+    left = np.zeros(len(engine.image_ids), dtype=bool)
+    right = left.copy()
+    left[[0, 2]] = True
+    right[[1, 2]] = True
+    monkeypatch.setattr(engine, "images_with_name", {first: left, second: right})
+    monkeypatch.setattr(engine, "query_rewrite", True)
+    parsed = engine.parse_query("Một người đứng cạnh bàn.")
+    parsed["names"] = [first, second]
+    _, parts, _ = engine.layer1(parsed, engine._encode_query(parsed))
+    np.testing.assert_array_equal(parts["name"], left | right)
+
+
+def test_strict_color_filter_never_backfills_nonmatching_images(engine, monkeypatch):
+    from types import SimpleNamespace
+
+    target = engine.image_ids[-1]
+    parsed = engine.parse_query("Một người mặc áo len xanh đứng cạnh bàn.")
+    monkeypatch.setattr(engine, "parse_query", lambda query: parsed)
+    monkeypatch.setattr(engine, "query_rewrite", True)
+    metadata = SimpleNamespace(color_compatible_ids=lambda requirements: {target})
+    monkeypatch.setattr(engine, "rewrite_metadata", metadata)
+    result = engine.search("Một người mặc áo len xanh đứng cạnh bàn.", top=len(engine.image_ids))
+    assert result["layers"][1:] == [1, 1]
+    assert [item["id"] for item in result["results"]] == [target]
+    metadata.color_compatible_ids = lambda requirements: set()
+    assert engine.search("Một người mặc áo len xanh đứng cạnh bàn.")["results"] == []
+
+
 def test_rank_of_covers_every_image(engine):
     assert len(engine.search("bếp", top=10_000)["results"]) == 40
 
@@ -124,6 +174,26 @@ def test_explicit_count_dominates(engine):
     target = next(c for c in range(2, 11) if 3 <= fits(c) <= len(engine.image_ids) // 2)   # đủ ảnh khớp nhưng không phải đa số
     top = engine.search(f"Ảnh bếp có {nums[target]} người, trên đảo bếp có nhiều nồi inox, hai quả dứa, đĩa trắng và cốc sứ.", top=3)["results"]
     assert all(target in (engine.people_count_detector[engine.image_row[x["id"]]], engine.people_count_teacher[engine.image_row[x["id"]]]) for x in top)
+
+
+def test_manual_filters_apply_before_cutoff_and_to_full_results(engine, monkeypatch):
+    counts = np.full(len(engine.image_ids), 5)
+    counts[:3] = [1, 2, 2]
+    other = np.full(len(engine.image_ids), 0)
+    named = np.zeros(len(engine.image_ids), dtype=bool)
+    named[[0, 1]] = True
+    monkeypatch.setattr(engine, "people_count_detector", counts)
+    monkeypatch.setattr(engine, "people_count_teacher", other)
+    monkeypatch.setattr(engine, "images_with_name", {"Linh": named})
+    monkeypatch.setattr(engine, "known_names", ["Linh"])
+    query = "Bếp."
+    hour = engine.image_ids[1].split("_", 1)[0]
+    edits = {"hour_filter": hour, "count_min": 1, "count_max": 2, "names": ["Linh"]}
+    result = engine.search(query, top=len(engine.image_ids), edits=edits)
+    expected = {image for image in engine.image_ids[:2] if image.startswith(hour + "_")}
+    assert {item["id"] for item in result["results"]} == expected
+    assert result["layers"][1:] == [len(expected)] * 2
+    assert engine.search(query, edits={**edits, "hour_filter": "00"})["results"] == []
 
 
 def test_edits_override_only_what_was_edited(engine):

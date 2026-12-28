@@ -7,7 +7,6 @@ test('mặc định giữ hành vi cũ', () => {
   const d = S.defaults();
   assert.equal(d['grid.perPage'], 2);
   assert.equal(d['search.top'], 300);
-  assert.equal(d['detail.span'], 6);
   assert.equal(d['submit.confirm'], true);
   assert.equal(d['poll.seconds'], 0);
 });
@@ -22,6 +21,17 @@ test('JSON hỏng, khoá lạ, giá trị sai đều về mặc định', () => 
   assert.equal(v['submit.confirm'], true);
   assert.equal(v['ui.theme'], 'dark');
   assert.equal('hack' in v, false);
+});
+
+test('cấu hình thi hợp lệ, vẫn hỏi trước khi nộp, giữ setting khác', () => {
+  S.set('ui.theme', 'dark');
+  S.useContest();
+  assert.equal(S.get('grid.perPage'), 6);
+  assert.equal(S.get('poll.seconds'), 10);
+  assert.equal(S.get('ui.compact'), true);
+  assert.equal(S.get('submit.confirm'), true);
+  assert.equal(S.get('ui.theme'), 'dark');
+  S.reset();
 });
 
 test('nhập JSON báo số khoá bị bỏ qua, từ chối file sai', () => {

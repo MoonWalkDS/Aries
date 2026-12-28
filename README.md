@@ -38,7 +38,10 @@ Cần: Python 3.12 (tick "Add to PATH" khi cài), Node.js 18+ nếu dùng viewer
 Trên trang: điền tài khoản DRES ở mục **Cấu hình DRES** (lưu vào `.env`), dán đề rồi bấm **Tìm**, hoặc bấm
 **Truy vấn lại** để lấy đề đang chạy trên DRES. Dòng dưới ô nhập cho thấy engine hiểu đề thế nào (số người, từng
 người, cảnh) và số ảnh còn lại sau mỗi lớp. Bấm ảnh để xem lớn; người được ghép với đề có khung xanh. **Nộp** hỏi
-xác nhận trước khi gửi.
+xác nhận trước khi gửi. **Loại** ẩn ảnh khỏi kết quả, kể cả khi nhập query mới cho cùng đề, và cất vào **Kho ảnh loại**; mở kho để khôi phục
+(chỉ lưu ID trong trình duyệt, không xoá file ảnh). Trong ảnh lớn: timeline cả giờ như trình dựng video: bấm hoặc kéo để chọn frame,
+`,` `.` từng frame, `/` về ảnh gốc. Khi thi: Setting → **Dùng cấu hình thi**; `Delete` hoặc `X` loại, `Z` hoàn tác, `N` gợi ý mới, `F` thu gọn
+đầu trang, `?` xem đủ phím tắt.
 
 ## Cấu trúc
 
@@ -91,7 +94,7 @@ Chạy `tools\run_app.bat` và chọn chế độ dùng cho **Tách đề** và 
 - `2` dùng OpenAI `gpt-6.2-sol`. Sao chép `.env.openai.example` thành `.env.openai` ở thư mục gốc của `v3` và điền giá trị `OPENAI_API_KEY`. Trình tách đề gửi văn bản đã đánh số đoạn đến OpenAI.
 - `3` dùng OpenAI với cùng cấu hình API để viết lại theo metadata, gợi ý nhãn người và lọc cứng theo màu áo tách được. Nếu chưa có `metadata/metadata.json`, hãy chạy `.venv\Scripts\python.exe retrieval\build_metadata.py` sau khi chuẩn bị dữ liệu.
 
-Trong **Sửa biến tách đề**, bạn có thể nhập giờ ghi hình (`09` hoặc `09-11`), đặt số người tối thiểu và tối đa, chọn các nhãn phải có trong ảnh và gán một nhãn cho từng cụm người. Ô khung giờ để trống mặc định.
+Ngay dưới ô đề, mỗi cụm người, nhóm, cảnh là một dòng sửa được tại chỗ; sửa xong bấm **Tìm lại** hoặc `Enter`. Ở đó bạn có thể nhập giờ ghi hình (`09` hoặc `09-11`), đặt số người tối thiểu và tối đa, chọn các nhãn phải có trong ảnh và gán một nhãn cho từng cụm người. Ô khung giờ để trống mặc định.
 
 Để đối chứng theo luật trên cùng index và bộ xếp hạng, khởi tạo `SearchEngine(parser_mode="rule")` trong mã benchmark.
 

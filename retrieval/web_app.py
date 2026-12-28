@@ -28,7 +28,8 @@ import submit_task as dres  # noqa: E402  (đọc .env, dùng lại login/submit
 PORT = 8314
 IMAGES_DIR, THUMBNAILS_DIR = REPO_ROOT / "data" / "dataset" / "images", REPO_ROOT / "data" / "dataset" / "thumbs"
 PAGE = Path(__file__).with_name("index.html")
-STATIC = {"/settings.js": PAGE.with_name("settings.js"), "/app.js": PAGE.with_name("app.js")}  # tên cố định, không ghép đường dẫn từ URL
+STATIC = {"/settings.js": PAGE.with_name("settings.js"), "/app.js": PAGE.with_name("app.js"),
+          "/trash.js": PAGE.with_name("trash.js"), "/timeline.js": PAGE.with_name("timeline.js")}  # tên cố định, không ghép đường dẫn từ URL
 SEARCH: SearchEngine
 STATE: dict = {}
 ENV_FILE = REPO_ROOT / ".env"
@@ -98,11 +99,10 @@ def task_type() -> dict:
         return {}
 
 
-def neighbors(image_id: str, span: int = 6) -> list[str]:
+def hour_frames(image_id: str) -> list[str]:
+    """Mọi ảnh cùng giờ với image_id, theo thứ tự thời gian (timeline trên web)."""
     hour = image_id.split("_")[0]
-    same = sorted((i for i in SEARCH.image_ids if i.startswith(hour + "_")), key=lambda i: int(i.split("_")[1]))
-    k = same.index(image_id)
-    return same[max(0, k - span): k + span + 1]
+    return sorted((i for i in SEARCH.image_ids if i.startswith(hour + "_")), key=lambda i: int(i.split("_")[1]))
 
 
 def summary(image_id: str) -> dict:
@@ -201,8 +201,9 @@ class Handler(BaseHTTPRequestHandler):
             folder = THUMBNAILS_DIR if q.get("thumb") and (THUMBNAILS_DIR / f"{q['id']}.jpg").exists() else IMAGES_DIR
             return self._send((folder / f"{q['id']}.jpg").read_bytes(), "image/jpeg")
         if url.path == "/api/detail" and q.get("id") in SEARCH.records:
-            span = int(q["span"]) if q.get("span", "").isdigit() else 6
-            return self._json({**summary(q["id"]), "neighbors": neighbors(q["id"], min(max(span, 1), 20))})
+            return self._json(summary(q["id"]))
+        if url.path == "/api/frames" and q.get("id") in SEARCH.records:
+            return self._json(hour_frames(q["id"]))
         self._json({"error": "not found"}, 404)
 
     def do_POST(self) -> None:

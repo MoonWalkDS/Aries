@@ -8,14 +8,14 @@
   :root {
     --bg:#f6f6f4; --fg:#1c1c1a; --muted:#5f5f5a; --card:#fff; --card2:#efefeb; --line:#d6d6d0; --accent:#2f5fd0; --on-accent:#fff;
     --ok:#17794a; --bad:#b83226; --warn:#8a5a00; --warn-bg:#fff3d6; --hit:#00c46a; --box:#ffd400; --shade:#0009; --fs:14px;
-    --gap:10px; --radius:8px; --header-h:0px;
+    --gap:10px; --radius:8px; --header-h:0px; color-scheme:light;
   }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
     --bg:#161615; --fg:#ecece8; --muted:#a6a6a0; --card:#222220; --card2:#2b2b29; --line:#3a3a36; --accent:#8fb0ff; --on-accent:#0d1530;
-    --ok:#4cc38a; --bad:#ff7b6b; --warn:#ffcf70; --warn-bg:#3a2c0c; } }
+    --ok:#4cc38a; --bad:#ff7b6b; --warn:#ffcf70; --warn-bg:#3a2c0c; color-scheme:dark; } }
   :root[data-theme="dark"] {
     --bg:#161615; --fg:#ecece8; --muted:#a6a6a0; --card:#222220; --card2:#2b2b29; --line:#3a3a36; --accent:#8fb0ff; --on-accent:#0d1530;
-    --ok:#4cc38a; --bad:#ff7b6b; --warn:#ffcf70; --warn-bg:#3a2c0c; }
+    --ok:#4cc38a; --bad:#ff7b6b; --warn:#ffcf70; --warn-bg:#3a2c0c; color-scheme:dark; }
   :root[data-font="small"] { --fs:13px; } :root[data-font="large"] { --fs:16px; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
@@ -56,8 +56,13 @@
   .query { display:grid; grid-template-columns:1fr auto; gap:8px; }
   .query textarea { min-height:60px; max-height:40vh; resize:vertical; width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); }
   .query .actions { display:flex; flex-direction:column; gap:6px; }
-  @media (max-width:560px) { .query { grid-template-columns:1fr; } .query .actions { flex-direction:row; } .query .actions button { flex:1; } .brand { display:none; } }
-  .levels { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; scrollbar-width:thin; }
+  @media (max-width:560px) { .query { grid-template-columns:1fr; } .query .actions { flex-flow:row wrap; } .query .actions button { flex:1 0 40%; } .brand { display:none; } }
+  @media (min-width:900px) { .query .actions { flex-direction:row; align-items:stretch; } }
+  body.compact .info, body.compact .editor { display:none; }
+  body.compact .query textarea { min-height:40px; height:40px; }
+  #compact { min-width:104px; }   /* đổi chữ Ẩn/Hiện không làm xê dịch nút */
+  .hint { font-size:.88em; } @media (max-width:900px) { .hint { display:none; } }
+  .levels { min-width:0; display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; scrollbar-width:thin; }
   .levels button { min-height:34px; padding:2px 12px; white-space:nowrap; }
   .levels button[aria-pressed="true"] { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:600; }
   .banner { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 12px; border-radius:var(--radius); background:var(--warn-bg); color:var(--warn); border:1px solid var(--warn); font-weight:600; }
@@ -67,23 +72,23 @@
   .info .edited { color:var(--warn); font-weight:600; }
 
   /* ---- form sửa biến ---- */
-  details.editor { border:1px solid var(--line); border-radius:var(--radius); background:var(--card); }
-  details.editor > summary { cursor:pointer; padding:8px 12px; font-weight:600; list-style-position:inside; }
-  .ed-body { padding:4px 12px 12px; display:grid; gap:10px; max-height:45vh; overflow:auto; }
-  .ed-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:8px; }
-  .ed-body label { display:grid; gap:2px; font-size:.88em; color:var(--muted); }
-  .ed-body input:not([type=checkbox]), .ed-body select, .ed-body textarea { padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); min-height:38px; width:100%; }
-  .ed-names { min-width:0; margin:0; padding:4px 8px 8px; border:1px solid var(--line); border-radius:6px; }
-  .ed-names legend { padding:0 4px; font-weight:600; }
-  .ed-name-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 185px), 1fr)); gap:2px 8px; }
-  .ed-name-grid label { display:flex; align-items:center; gap:7px; min-height:36px; padding:4px; cursor:pointer; color:var(--fg); }
-  .ed-name-grid input { flex:none; margin:0; inline-size:16px; block-size:16px; }
-  .ed-body textarea { min-height:38px; resize:vertical; }
-  .ed-item { display:grid; grid-template-columns:110px 1fr 150px auto; gap:6px; align-items:end; padding:8px; border:1px dashed var(--line); border-radius:6px; }
-  .ed-item.scene { grid-template-columns:1fr auto; }
-  .ed-item.group { grid-template-columns:90px 1fr auto; }
-  @media (max-width:720px) { .ed-item, .ed-item.group { grid-template-columns:1fr 1fr; } .ed-item .wide { grid-column:1 / -1; } }
-  .ed-section { display:grid; gap:6px; } .ed-section h4 { margin:0; font-size:.95em; }
+  .editor { display:grid; gap:6px; padding:8px 10px; border:1px solid var(--line); border-radius:var(--radius); background:var(--card); }
+  .editor[hidden] { display:none; }
+  .editor input, .editor select, .editor textarea { min-width:0; min-height:34px; padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); }
+  .editor :user-invalid { border-color:var(--bad); }
+  .editor button { min-height:34px; padding:2px 12px; } .editor button.icon { min-width:34px; padding:2px; }
+  .editor .row { gap:6px 16px; } .ed-field { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .ed-field input[type=number] { width:58px; } #ed-hour { width:92px; } #ed-add-name { width:84px; }
+  .ed-names { display:contents; } .ed-names .chip { padding:0 0 0 10px; } .ed-names .chip button { border:0; min-height:30px; min-width:30px; }
+  .ed-rows { display:grid; gap:4px; max-height:30vh; overflow:auto; }
+  .ed-item { display:grid; grid-template-columns:72px 104px minmax(0, 1fr) 170px 34px; gap:6px; align-items:start; }
+  .ed-item b { line-height:34px; } .ed-item textarea { grid-column:3; resize:none; field-sizing:content; max-height:6lh; width:100%; }
+  .ed-item.group textarea { grid-column:3 / 5; } .ed-item.scene textarea { grid-column:2 / 5; }
+  @media (max-width:720px) {
+    .ed-item { grid-template-columns:64px minmax(0, 1fr) minmax(0, 1fr) 34px; }
+    .ed-item [data-del] { grid-column:4; grid-row:1; }
+    .ed-item textarea, .ed-item.group textarea, .ed-item.scene textarea { grid-column:1 / -1; grid-row:2; }
+  }
 
   /* ---- kết quả ---- */
   main { padding:12px max(16px, env(safe-area-inset-right)) 48px max(16px, env(safe-area-inset-left)); }
@@ -99,8 +104,11 @@
   .tag { position:absolute; background:var(--shade); color:#fff; font-size:12.5px; padding:2px 8px; border-radius:4px; pointer-events:none; }
   .tag.id { left:6px; top:6px; } .tag.score { right:6px; top:6px; } .tag.done { left:6px; top:32px; font-weight:600; }
   .tag.done.ok { background:var(--ok); } .tag.done.bad { background:var(--bad); }
-  .tag.why { left:6px; bottom:6px; right:84px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .cell .submit { position:absolute; right:6px; bottom:6px; }
+  .tag.why { left:6px; bottom:6px; right:176px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cell .acts { position:absolute; right:6px; bottom:6px; display:flex; gap:6px; }
+  .trash-grid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+  .trash-item { display:grid; gap:6px; }
+  .trash-item img { width:100%; aspect-ratio:16/9; object-fit:contain; background:#000; border-radius:6px; display:block; }
   .empty { text-align:center; padding:48px 16px; color:var(--muted); }
   .skeleton { aspect-ratio:16/9; border-radius:var(--radius); background:linear-gradient(90deg, var(--card2), var(--card), var(--card2)); background-size:200% 100%; animation:sh 1.2s linear infinite; }
   @keyframes sh { to { background-position:-200% 0; } }
@@ -138,22 +146,32 @@
   .cfg-grid input { padding:6px 8px; min-height:38px; border:1px solid var(--line); border-radius:6px; background:var(--bg); }
 
   .keys { width:100%; border-collapse:collapse; } .keys td { padding:6px 4px; border-top:1px solid var(--line); }
-  kbd { display:inline-block; min-width:26px; text-align:center; padding:1px 6px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; background:var(--bg); font:600 .9em ui-monospace, monospace; }
+  kbd { display:inline-block; min-width:26px; text-align:center; padding:1px 6px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; background:var(--bg); color:var(--fg); font:600 .9em ui-monospace, monospace; }
 
   .big { position:relative; background:#000; border-radius:6px; overflow:hidden; }
-  .big img { width:100%; display:block; max-height:calc(100dvh - 260px); object-fit:contain; }
+  .big img { width:100%; display:block; max-height:calc(100dvh - 312px); aspect-ratio:16/9; object-fit:contain; }
   .big .frame { position:relative; margin:0 auto; }
   .box { position:absolute; border:2px solid var(--box); } .box b { position:absolute; left:-2px; top:-19px; background:var(--box); color:#000; font-size:11px; padding:0 4px; white-space:nowrap; }
   .box.hit { border-color:var(--hit); } .box.hit b { background:var(--hit); }
-  .strip { display:flex; gap:6px; overflow-x:auto; margin:0 0 10px; padding-bottom:4px; }
-  .strip button { padding:0; min-height:0; border:2px solid transparent; border-radius:5px; background:none; flex:none; }
-  .strip button[aria-current="true"] { border-color:var(--accent); }
-  .strip img { height:64px; display:block; border-radius:3px; }
+  .transport { justify-content:center; margin:10px 0 8px; }
+  .tl { overflow-x:auto; border:1px solid var(--line); border-radius:6px; background:var(--card2); user-select:none; }
+  .tl-in { position:relative; cursor:pointer; }
+  .tl-ruler { position:relative; height:24px; border-bottom:1px solid var(--line); touch-action:none; cursor:ew-resize; }
+  .tl-ruler span { position:absolute; top:0; height:100%; padding-left:4px; border-left:1px solid var(--muted); font-size:11px; line-height:14px; color:var(--muted); pointer-events:none; }
+  .tl-ruler i { position:absolute; bottom:2px; width:8px; height:8px; margin-left:-4px; border-radius:50%; background:var(--accent); }
+  .tl-ruler i.anchor { background:var(--ok); border-radius:1px; transform:rotate(45deg); }
+  .tl-clips { display:flex; height:63px; }
+  .tl-clips img { flex:none; height:100%; object-fit:cover; display:block; border-right:1px solid var(--card2); background:#000; pointer-events:none; }
+  .tl-head { position:absolute; top:0; bottom:0; left:0; pointer-events:none; background:color-mix(in srgb, var(--bad) 22%, transparent); }
+  .tl-head::after { content:""; position:absolute; top:0; bottom:0; left:50%; width:2px; margin-left:-1px; background:var(--bad); }
+  .tl-head::before { content:""; position:absolute; top:0; left:50%; margin-left:-7px; border:7px solid transparent; border-top:10px solid var(--bad); }
+  .detail .dlg-body:focus { outline:none; }
   .meta { margin-top:10px; display:grid; gap:4px; font-size:.93em; }
   .meta ul { margin:0; padding-left:18px; }
   .confirm-img { width:100%; border-radius:6px; display:block; background:#000; aspect-ratio:16/9; object-fit:contain; }
 
-  #toasts { position:fixed; z-index:50; left:50%; bottom:max(16px, env(safe-area-inset-bottom)); transform:translateX(-50%); display:grid; gap:8px; width:min(520px, calc(100vw - 32px)); pointer-events:none; }
+  #toasts { position:fixed; inset:auto auto auto 16px; margin:0; padding:0; border:0; background:none; overflow:visible; bottom:max(16px, env(safe-area-inset-bottom)); display:grid; gap:8px; justify-items:start; width:min(520px, calc(100vw - 32px)); pointer-events:none; }
+  #toasts:not(:popover-open) { display:none; }
   .toast { pointer-events:auto; padding:10px 14px; border-radius:var(--radius); background:var(--fg); color:var(--bg); box-shadow:0 6px 24px #0004; display:flex; gap:10px; align-items:center; }
   .toast.ok { background:var(--ok); color:#fff; } .toast.bad { background:var(--bad); color:#fff; }
   .toast button { margin-left:auto; min-height:30px; background:transparent; color:inherit; border-color:currentColor; }
@@ -171,6 +189,7 @@
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></symbol>
 </svg>
 
@@ -182,6 +201,7 @@
     <div class="seg" id="mode" role="group" aria-label="Loại nộp bài" title="Tự chọn theo loại task DRES khi kéo đề; bấm để đổi tay">
       <button type="button" data-mode="kis" aria-pressed="true">Nộp ảnh</button><button type="button" data-mode="qa" aria-pressed="false">Nộp QA</button>
     </div>
+    <nav class="levels" id="levels" aria-label="Chọn level đề" hidden></nav>
     <div class="tools">
       <button class="icon ghost" id="open-keys" title="Phím tắt (?)" aria-label="Phím tắt"><svg class="i"><use href="#i-key"/></svg></button>
       <button class="icon ghost" id="open-cfg" title="Cấu hình DRES" aria-label="Cấu hình DRES"><svg class="i"><use href="#i-plug"/></svg></button>
@@ -190,7 +210,7 @@
   </div>
   <div class="banner" id="banner" role="status" hidden>
     <svg class="i"><use href="#i-bell"/></svg><span id="banner-text" class="grow"></span>
-    <button class="primary" id="banner-go">Tìm</button><button id="banner-skip">Bỏ qua</button>
+    <button class="primary" id="banner-go">Tìm (N)</button><button id="banner-skip">Bỏ qua</button>
   </div>
   <div class="query">
     <label for="q" class="sr">Đề truy vấn</label>
@@ -199,6 +219,7 @@
       <button class="primary" id="go"><svg class="i"><use href="#i-search"/></svg>Tìm</button>
       <button id="parse" title="Chỉ tách đề (số người, tên, cụm người, nhóm, cảnh) để xem và sửa, chưa tìm">Tách đề</button>
       <button id="task" title="Kéo lại đề hiện tại từ DRES rồi tìm lại"><svg class="i"><use href="#i-refresh"/></svg>Truy vấn lại</button>
+      <button id="compact" title="Ẩn hoặc hiện phần tách đề (F)"></button>
     </div>
   </div>
   <form class="qa" id="qa" hidden>
@@ -206,12 +227,19 @@
     <input id="qa-text" maxlength="500" autocomplete="off" placeholder="Gõ câu trả lời rồi Enter">
     <button class="submit" id="qa-send" type="submit"><svg class="i"><use href="#i-send"/></svg>Nộp câu trả lời</button>
   </form>
-  <nav class="levels" id="levels" aria-label="Chọn level đề" hidden></nav>
   <div class="info" id="info" aria-live="polite">Bấm "Truy vấn lại" để kéo đề, hoặc nhập đề rồi bấm Tìm.</div>
-  <details class="editor" id="editor" hidden>
-    <summary>Sửa biến tách đề</summary>
-    <div class="ed-body" id="ed-body"></div>
-  </details>
+  <form class="editor" id="editor" aria-label="Sửa biến tách đề" autocomplete="off" hidden>
+    <div class="row">
+      <span class="ed-field" title="Chỉ giữ ảnh có số người trong khoảng này">Số người <input id="ed-min" type="number" min="0" max="20" inputmode="numeric" aria-label="Số người tối thiểu"> – <input id="ed-max" type="number" min="0" max="20" inputmode="numeric" placeholder="∞" aria-label="Số người tối đa"></span>
+      <label class="ed-field" title="Chỉ giữ ảnh chụp trong khung giờ này">Giờ <input id="ed-hour" maxlength="9" pattern="\s*[0-9]{1,2}(\s*[\-–]\s*[0-9]{1,2})?\s*" placeholder="09-11"></label>
+      <span class="ed-field" title="Chỉ giữ ảnh có đủ những người này">Ảnh phải có <span class="ed-names" id="ed-names"></span><select id="ed-add-name" aria-label="Thêm tên bắt buộc có trong ảnh"></select></span>
+    </div>
+    <div class="ed-rows" id="ed-rows"></div>
+    <div class="row">
+      <span class="ed-field"><button type="button" id="ed-add-person">+ người</button><button type="button" id="ed-add-group">+ nhóm</button><button type="button" id="ed-add-scene">+ cảnh</button></span>
+      <span class="ed-field" style="margin-left:auto"><span class="muted" id="ed-state" role="status"></span><button type="button" id="ed-restore" title="Bỏ mọi chỗ đã sửa">Hoàn lại</button><button type="submit" class="primary" id="ed-run" title="Tìm với bản đã sửa (Enter)">Tìm lại</button></span>
+    </div>
+  </form>
 </header>
 
 <main>
@@ -219,6 +247,8 @@
     <button id="prev" title="Trang trước (←)" aria-label="Trang trước"><svg class="i"><use href="#i-left"/></svg></button>
     <span id="pos" class="muted" aria-live="polite"></span>
     <button id="next" title="Trang sau (→)" aria-label="Trang sau"><svg class="i"><use href="#i-right"/></svg></button>
+    <button id="open-trash" title="Xem và khôi phục ảnh đã loại. Ảnh trong kho vẫn ẩn khi tìm query mới của cùng đề"><svg class="i"><use href="#i-trash"/></svg><span id="trash-n"></span></button>
+    <span class="muted hint"><kbd>1</kbd>–<kbd>9</kbd> mở · trỏ chuột + <kbd>Delete</kbd> loại · <kbd>Z</kbd> hoàn tác</span>
   </div>
   <div class="grid" id="grid"></div>
 </main>
@@ -229,14 +259,40 @@
     <button class="icon" id="d-prev" title="Kết quả trước (←)" aria-label="Kết quả trước"><svg class="i"><use href="#i-left"/></svg></button>
     <button class="icon" id="d-next" title="Kết quả sau (→)" aria-label="Kết quả sau"><svg class="i"><use href="#i-right"/></svg></button>
     <h2 id="title" class="grow"></h2>
+    <button class="primary" id="d-hint" title="Dùng gợi ý mới và tìm lại (N)" hidden></button>
+    <span class="chip" id="d-task" hidden></span>
     <span class="muted" id="d-pos"></span>
+    <button id="d-trash" title="Loại hoặc khôi phục ảnh đang xem (Delete)"></button>
     <button class="submit" id="sub" title="Nộp ảnh đang xem (Enter)"><svg class="i"><use href="#i-send"/></svg>Nộp</button>
     <button class="icon" data-close aria-label="Đóng"><svg class="i"><use href="#i-x"/></svg></button>
   </div>
-  <div class="dlg-body">
-    <div class="strip" id="strip" aria-label="Ảnh lân cận"></div>
+  <div class="dlg-body" id="d-body" tabindex="-1" autofocus>
     <div class="big" id="big"></div>
+    <div class="row transport" role="group" aria-label="Điều khiển timeline">
+      <button class="icon" id="f-prev" title="Lùi 1 frame (,). Shift: 10 frame" aria-label="Lùi 1 frame"><svg class="i"><use href="#i-left"/></svg></button>
+      <button class="icon" id="f-next" title="Tới 1 frame (.). Shift: 10 frame" aria-label="Tới 1 frame"><svg class="i"><use href="#i-right"/></svg></button>
+      <button id="f-home" title="Về ảnh kết quả ban đầu (/)">Về ảnh gốc</button>
+      <button class="icon" id="z-out" title="Thu nhỏ timeline (-)" aria-label="Thu nhỏ timeline">−</button>
+      <button class="icon" id="z-in" title="Phóng to timeline (+)" aria-label="Phóng to timeline">+</button>
+      <span class="muted" id="f-pos" aria-live="polite"></span>
+    </div>
+    <div class="tl" id="tl" role="group" aria-label="Timeline các frame trong giờ"><div class="tl-in" id="tl-in">
+      <div class="tl-ruler" id="tl-ruler"></div><div class="tl-clips" id="tl-clips"></div><div class="tl-head" id="tl-head"></div>
+    </div></div>
     <div class="meta muted" id="meta"></div>
+  </div>
+</dialog>
+
+<!-- kho ảnh bị loại -->
+<dialog id="trash" class="detail" aria-labelledby="t-title">
+  <div class="dlg-head">
+    <h2 id="t-title" class="grow"></h2>
+    <button id="t-all">Khôi phục tất cả</button>
+    <button class="icon" data-close aria-label="Đóng"><svg class="i"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="dlg-body">
+    <p class="muted" style="margin-top:0">Chỉ ẩn khỏi kết quả của đề đang tìm. File ảnh vẫn còn nguyên. Danh sách lưu trong trình duyệt máy này.</p>
+    <div class="trash-grid" id="t-grid"></div>
   </div>
 </dialog>
 
@@ -255,6 +311,7 @@
   <div class="dlg-head"><h2 id="s-title" class="grow">Setting cá nhân</h2><button class="icon" data-close aria-label="Đóng"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-body"><p class="muted" style="margin-top:0">Lưu trong trình duyệt máy này. Đổi là áp dụng ngay.</p><div id="set-panel"></div></div>
   <div class="dlg-foot">
+    <button id="s-contest" title="6 ảnh mỗi trang, thu gọn đầu trang, tự kiểm tra gợi ý mỗi 10 giây có âm báo, luôn hỏi trước khi nộp">Dùng cấu hình thi</button>
     <button id="s-reset" class="ghost">Khôi phục mặc định</button>
     <button id="s-import">Nhập JSON</button><button id="s-export" class="primary">Xuất JSON</button>
     <input type="file" id="s-file" accept="application/json,.json" hidden>
@@ -286,10 +343,21 @@
   <div class="dlg-body">
     <table class="keys">
       <tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>Tìm (khi đang ở ô đề)</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>Tìm lại với bản đã sửa (khi đang ở form tách đề)</td></tr>
       <tr><td><kbd>/</kbd></td><td>Về ô đề</td></tr>
       <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Chuyển trang; trong ảnh chi tiết: kết quả trước/sau</td></tr>
+      <tr><td colspan="2"><b>Timeline (trong ảnh chi tiết)</b></td></tr>
+      <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>Lùi / tới 1 frame; giữ phím để tua, thêm <kbd>Shift</kbd> để nhảy 10 frame</td></tr>
+      <tr><td><kbd>Home</kbd> <kbd>End</kbd></td><td>Frame đầu / cuối của giờ</td></tr>
+      <tr><td><kbd>/</kbd></td><td>Về ảnh kết quả ban đầu</td></tr>
+      <tr><td><kbd>-</kbd> <kbd>+</kbd></td><td>Thu nhỏ / phóng to timeline</td></tr>
+      <tr><td colspan="2"><b>Chung</b></td></tr>
       <tr><td><kbd>1</kbd> … <kbd>9</kbd></td><td>Mở ảnh thứ k của trang</td></tr>
       <tr><td><kbd>Enter</kbd></td><td>Nộp ảnh đang mở (vẫn hỏi xác nhận nếu bật)</td></tr>
+      <tr><td><kbd>Delete</kbd> hoặc <kbd>X</kbd></td><td>Loại ảnh đang mở, hoặc ảnh dưới con trỏ chuột trên lưới</td></tr>
+      <tr><td><kbd>Z</kbd></td><td>Hoàn tác lần loại gần nhất</td></tr>
+      <tr><td><kbd>N</kbd></td><td>Dùng gợi ý mới và tìm lại; chưa có thì hỏi DRES ngay</td></tr>
+      <tr><td><kbd>F</kbd></td><td>Thu gọn / mở phần đầu trang</td></tr>
       <tr><td><kbd>Q</kbd></td><td>Đổi Nộp ảnh / Nộp QA (QA: về ô câu trả lời)</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Đóng popup</td></tr>
       <tr><td><kbd>?</kbd></td><td>Mở bảng này</td></tr>
@@ -298,8 +366,10 @@
   </div>
 </dialog>
 
-<div id="toasts" aria-live="assertive"></div>
+<div id="toasts" popover="manual" aria-live="assertive"></div>
 <script src="/settings.js"></script>
+<script src="/trash.js"></script>
+<script src="/timeline.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

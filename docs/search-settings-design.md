@@ -56,11 +56,11 @@ Giá trị **in đậm** là mặc định. Mặc định phải giữ đúng h�
 | Kết quả | `search.top` | 100, **300**, 500 | Truyền vào `top` của `/api/search` |
 | Kết quả | `grid.showPairs` | **bật**/tắt | Dòng `1:Linh · 2:?` trên ảnh |
 | Kết quả | `grid.showScore` | bật/**tắt** | Hiện `score` trên ảnh. Hiện chỉ có trong `title` |
+| Chung | `ui.compact` | bật/**tắt** | Ẩn phần tách đề ở đầu trang (phím F). Nút **Dùng cấu hình thi** bật cùng 6 ảnh/trang và báo gợi ý mỗi 10 giây |
 | Tách đề | `parse.showClauses` | **bật**/tắt | Người / nhóm / cảnh / số người |
 | Tách đề | `parse.showEnglish` | **bật**/tắt | Dòng `EN:` |
 | Tách đề | `parse.showLayers` | **bật**/tắt | Số ảnh còn lại qua 3 lớp |
-| Tách đề | `parse.editor` | tắt, **`collapsed`**, `open` | Form sửa biến (§5.2) |
-| Chi tiết | `detail.span` | 3, **6**, 10 | Số ảnh lân cận mỗi bên. Truyền vào `/api/detail?span=` |
+| Tách đề | `parse.editor` | `off` (chỉ xem), **`on`** | Sửa truy vấn con tại chỗ (§5.2). Giá trị cũ `collapsed`/`open` tự về `on` |
 | Chi tiết | `detail.boxes` | tắt, **`all`**, `matched` | Box người trong dialog |
 | Chi tiết | `detail.meta` | **bật**/tắt | Danh sách người, vùng, vật |
 | Nộp | `submit.confirm` | **bật**/tắt | Khi tắt thì hiện chữ đỏ cố định "Nộp không hỏi lại" ở header |
@@ -99,6 +99,11 @@ Phím tắt không chạy khi đang gõ trong `input`/`textarea`/`select`, giố
   tên file cố định, không ghép đường dẫn từ URL.
 
 ### 5.2 Sửa tay kết quả tách đề
+
+> **Bố cục hiện tại:** form chính là phần tóm tắt đề, mỗi cụm một dòng, sửa tại chỗ, không còn khung mở/đóng. Hàng đầu là
+> bộ lọc (số người từ–đến, giờ, tên bắt buộc dạng nhãn, thêm bằng ô `+ tên`). Hàng cuối luôn nhìn thấy: `+ người`,
+> `+ nhóm`, `+ cảnh`, **Hoàn lại**, **Tìm lại** (hoặc `Enter` trong ô bất kỳ). Có thay đổi chưa tìm thì form báo.
+> Dữ liệu gửi lên server không đổi. Phần dưới là thiết kế ban đầu; chỗ nào khác về giao diện thì theo khung này.
 
 Form lấy dữ liệu từ `parsed` mà `/api/search` trả về (đầu ra của `parse_query`). Các trường:
 
@@ -165,7 +170,7 @@ Khi đang dùng bản sửa, `#info` ghi nhãn "đang dùng bản đã sửa tay
 
 - `GET /settings.js`, `GET /app.js`: file tĩnh, tên cố định.
 - `GET /api/names`: danh sách tên danh tính.
-- `GET /api/detail?id=&span=`: `span` kẹp trong khoảng 1–20, mặc định 6.
+- `GET /api/detail?id=`: người, vùng, vật của một ảnh. `GET /api/frames?id=`: mọi ảnh cùng giờ, theo thời gian (timeline).
 - `POST /api/search`: body `{q, top, parsed?}`.
 - `SearchEngine.search(..., edits=None)` cộng `query_parser.apply_edits` để kiểm tra bản sửa.
 

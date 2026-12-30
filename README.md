@@ -46,10 +46,27 @@ Mọi lệnh trong README chạy bằng PowerShell ở **thư mục gốc của 
    .\tools\setup.bat
    ```
 
-2. Đăng nhập Hugging Face bằng token loại **Read** tạo ở huggingface.co → Settings → Access Tokens:
+2. Đăng nhập Hugging Face. **Không cần cài riêng Hugging Face CLI:** bước 1 đã cài lệnh `hf` vào `.venv`. Gọi đúng đường dẫn
+   `.venv\Scripts\hf.exe` như dưới đây; gõ `hf` không thì PowerShell có thể báo không tìm thấy lệnh.
+
+   - Tạo tài khoản ở [huggingface.co](https://huggingface.co/join) nếu chưa có.
+   - Vào [Settings → Access Tokens](https://huggingface.co/settings/tokens), tạo token loại **Read** rồi sao chép.
+   - Chạy lệnh sau và làm theo hướng dẫn. Khi được hỏi token thì dán vào rồi nhấn `Enter`; token có thể không hiện ra khi dán.
 
    ```powershell
    .venv\Scripts\hf.exe auth login
+   ```
+
+   Kiểm tra lại, lệnh phải in ra tên tài khoản:
+
+   ```powershell
+   .venv\Scripts\hf.exe auth whoami
+   ```
+
+   Nếu báo không tìm thấy `hf.exe` thì bước 1 chưa cài xong. Cài lại riêng phần này:
+
+   ```powershell
+   .venv\Scripts\python.exe -m pip install -U huggingface_hub
    ```
 
 3. Tải dữ liệu và ảnh gốc (riêng ảnh khoảng 1,2 GB):

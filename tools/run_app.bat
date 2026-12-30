@@ -1,8 +1,15 @@
 @echo off
 chcp 65001 >nul
 setlocal
+rem _khung.bat gọi lại file này rồi báo kết quả và giữ cửa sổ mở.
+if "%ARIES_FRAME%"=="%~n0" goto main
+call "%~dp0_khung.bat" "%~f0" %*
+exit /b %errorlevel%
+:main
 rem File nằm trong tools/: mọi lệnh chạy từ gốc repo.
 cd /d "%~dp0.."
+title Aries - Web tìm ảnh
+echo === Web tìm ảnh ===
 if not exist ".venv\Scripts\python.exe" (
   echo Chưa cài môi trường. Chạy tools\setup.bat trước.
   exit /b 1
@@ -15,7 +22,7 @@ if not exist "data\exports\castle_dataset.jsonl" (
   exit /b 1
 )
 if not exist "data\exports\search_index\images.json" (
-  echo Chưa có chỉ mục: dựng lần đầu, mất vài phút ...
+  echo Chưa có chỉ mục: dựng lần đầu, mất vài phút. Đừng đóng cửa sổ.
   "%PY%" retrieval\build_search_index.py || exit /b 1
 )
 rem Chế độ lọc: truyền --soft / --hard để bỏ qua câu hỏi; ARIES_FILTER_MODE hợp lệ cũng được dùng lại.
@@ -44,5 +51,8 @@ if not defined FILTER_MODE (
 )
 set "ARIES_FILTER_MODE=%FILTER_MODE%"
 echo Chế độ lọc: %FILTER_MODE%.
+echo Khi hiện dòng "Sẵn sàng", trình duyệt sẽ tự mở. Giữ cửa sổ này mở khi dùng web.
+echo Muốn tắt: nhấn Ctrl+C, rồi gõ Y nếu được hỏi "Terminate batch job".
+echo.
 "%PY%" retrieval\web_app.py %*
 exit /b %errorlevel%

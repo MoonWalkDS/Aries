@@ -13,6 +13,16 @@ from llm_query_parser import LlamaServerParser, QueryParseCache, parse_cached, q
 from query_parser import apply_edits, parse_query as parse_query_rule
 
 
+MANUAL_FILTERS = ("hour_filter", "required_names")   # chỉ có khi người dùng sửa form trên web
+
+
+def matches_manual_filters(image_id: str, meta: dict, parsed: dict[str, Any]) -> bool:
+    hour = parsed.get("hour_filter")
+    if hour and not hour[:2] <= _id_number(image_id)[0] <= hour[-2:]:
+        return False
+    return set(parsed.get("required_names") or ()) <= set(meta.get("ten_nguoi") or ())
+
+
 def final_to_ui_parsed(query: str, parsed: dict[str, Any], known_names: list[str] | None = None) -> dict[str, Any]:
     persons = [str(p) for p in parsed.get("persons") or [] if str(p).strip()]
     min_count = int(parsed.get("min_count") or 0)
@@ -31,7 +41,8 @@ def final_to_ui_parsed(query: str, parsed: dict[str, Any], known_names: list[str
     else:
         count = None
     return {"sentences": [query], "names": names, "count": count, "count_min": min_count,
-            "count_max": max_count, "people": people, "group": None, "scene": [], "edited": False}
+            "count_max": max_count, "people": people, "group": None, "scene": [], "edited": False,
+            **{key: parsed[key] for key in MANUAL_FILTERS if key in parsed}}
 
 
 def ui_to_final(edits: dict[str, Any], query: str, known_names: list[str]) -> dict[str, Any]:
@@ -48,7 +59,8 @@ def ui_to_final(edits: dict[str, Any], query: str, known_names: list[str]) -> di
     min_count = max(min_count, len(persons), 0)
     if max_count is not None and max_count < min_count:
         max_count = None
-    return {"persons": persons or [""], "min_count": min_count, "max_count": max_count}
+    return {"persons": persons or [""], "min_count": min_count, "max_count": max_count,
+            **{key: edited[key] for key in MANUAL_FILTERS if key in edited}}
 
 
 def _id_number(image_id: str) -> tuple[str, int | None]:
@@ -172,7 +184,8 @@ class FinalSearchEngine:
             max_count = parsed["max_count"]
             max_count = None if max_count in (None, "", "nan") else int(max_count)
             candidates = [image_id for image_id in self.image_ids_internal
-                          if pipeline.count_ok(pipeline.image_count(self.metadata[image_id]), min_count, max_count)]
+                          if pipeline.count_ok(pipeline.image_count(self.metadata[image_id]), min_count, max_count)
+                          and matches_manual_filters(image_id, self.metadata[image_id], parsed)]
             if not candidates:
                 return {"sentences": [query], "english": [], "names": [],
                         "parsed": final_to_ui_parsed(query, parsed, self.known_names),

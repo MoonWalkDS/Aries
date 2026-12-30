@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bm25_full as bm25  # noqa: E402
 import final_config as cfg  # noqa: E402
 import final_pipeline as pipeline  # noqa: E402
-from final_search import final_to_ui_parsed, suppress_neighbors, ui_to_final  # noqa: E402
+from final_search import final_to_ui_parsed, matches_manual_filters, suppress_neighbors, ui_to_final  # noqa: E402
 
 
 def test_normalize_image_id():
@@ -55,6 +55,18 @@ def test_ui_to_final_honors_count_range():
              "people": [{"text": "một người", "gender": None, "name": None}],
              "group": None, "scene": []}
     assert ui_to_final(edits, "một người", []) == {"persons": ["một người"], "min_count": 2, "max_count": 5}
+
+
+def test_manual_hour_and_name_filters():
+    edits = {"hour_filter": "9-10", "count_min": None, "count_max": None, "names": ["Linh"], "people": [], "group": None, "scene": []}
+    final = ui_to_final(edits, "bếp", ["Linh"])
+    assert final["hour_filter"] == "09-10" and final_to_ui_parsed("bếp", final)["required_names"] == ["Linh"]
+    assert matches_manual_filters("09_1.jpg", {"ten_nguoi": ["Linh"]}, final)
+    assert not matches_manual_filters("11_1.jpg", {"ten_nguoi": ["Linh"]}, final)
+    assert not matches_manual_filters("09_1.jpg", {"ten_nguoi": []}, final)
+    assert matches_manual_filters("11_1.jpg", {}, {"persons": []})
+    with pytest.raises(ValueError):
+        ui_to_final({**edits, "hour_filter": "25"}, "bếp", [])
 
 
 class FakeProcessor:

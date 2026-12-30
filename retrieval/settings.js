@@ -23,14 +23,12 @@
     { key: 'grid.showPairs', group: 'Kết quả', label: 'Hiện dòng ghép người trên ảnh', type: 'bool', default: true },
     { key: 'grid.showScore', group: 'Kết quả', label: 'Hiện điểm số trên ảnh', type: 'bool', default: false },
 
-    { key: 'parse.showClauses', group: 'LLM tách đề', label: 'Hiện truy vấn con (người, nhóm, cảnh)', type: 'bool', default: true },
-    { key: 'parse.showEnglish', group: 'LLM tách đề', label: 'Hiện bản dịch EN', type: 'bool', default: true },
-    { key: 'parse.showLayers', group: 'LLM tách đề', label: 'Hiện số ảnh trong pool', type: 'bool', default: true },
-    { key: 'parse.editor', group: 'LLM tách đề', label: 'Form sửa biến', type: 'select', default: 'collapsed',
-      options: [['off', 'Tắt'], ['collapsed', 'Thu gọn'], ['open', 'Mở sẵn']] },
+    { key: 'parse.showClauses', group: 'Tách đề', label: 'Hiện truy vấn con (người, nhóm, cảnh)', type: 'bool', default: true },
+    { key: 'parse.showEnglish', group: 'Tách đề', label: 'Hiện bản dịch EN', type: 'bool', default: true },
+    { key: 'parse.showLayers', group: 'Tách đề', label: 'Hiện số ảnh qua từng lớp', type: 'bool', default: true },
+    { key: 'parse.editor', group: 'Tách đề', label: 'Sửa truy vấn con tại chỗ', type: 'select', default: 'on',
+      options: [['off', 'Chỉ xem'], ['on', 'Sửa được']] },
 
-    { key: 'detail.span', group: 'Xem chi tiết', label: 'Số ảnh lân cận mỗi bên', type: 'select', default: 6,
-      options: [[3, '3'], [6, '6'], [10, '10']] },
     { key: 'detail.boxes', group: 'Xem chi tiết', label: 'Box người', type: 'select', default: 'all',
       options: [['off', 'Tắt'], ['all', 'Tất cả'], ['matched', 'Chỉ người được ghép']] },
     { key: 'detail.meta', group: 'Xem chi tiết', label: 'Hiện thông tin người, vùng, vật', type: 'bool', default: true },
@@ -41,9 +39,13 @@
 
     { key: 'ui.theme', group: 'Chung', label: 'Giao diện', type: 'select', default: 'system',
       options: [['system', 'Theo hệ thống'], ['light', 'Sáng'], ['dark', 'Tối']] },
+    { key: 'ui.compact', group: 'Chung', label: 'Thu gọn phần đầu trang', type: 'bool', default: false,
+      help: 'Ẩn phần tách đề để thấy nhiều ảnh hơn. Phím F.' },
     { key: 'ui.fontSize', group: 'Chung', label: 'Cỡ chữ', type: 'select', default: 'medium',
       options: [['small', 'Nhỏ'], ['medium', 'Vừa'], ['large', 'Lớn']] },
   ];
+  // Nút "Dùng cấu hình thi": chỉ đổi các khoá này, còn lại giữ nguyên lựa chọn của người dùng
+  const CONTEST = { 'grid.perPage': 6, 'grid.columns': 'auto', 'poll.seconds': 10, 'poll.sound': true, 'submit.confirm': true, 'ui.compact': true };
   const STORE = 'castle-search-settings';
   const BY_KEY = Object.fromEntries(SCHEMA.map((s) => [s.key, s]));
 
@@ -81,6 +83,7 @@
   }
   const get = (key) => values[key];
   function set(key, value) { values = sanitize({ ...values, [key]: value }); save(); }
+  function useContest() { values = sanitize({ ...values, ...CONTEST }); save(); }
   function reset() { values = defaults(); save(); }
   const exportJson = () => JSON.stringify(values, null, 2);
   // Trả về số khoá bị bỏ qua (khoá lạ / giá trị sai), để báo cho người dùng
@@ -136,7 +139,7 @@
     }
   }
 
-  const api = { SCHEMA, defaults, sanitize, parse, load, save, get, set, reset, exportJson, importJson, renderPanel };
+  const api = { SCHEMA, defaults, sanitize, parse, load, save, get, set, useContest, reset, exportJson, importJson, renderPanel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Settings = api;
 })(typeof window !== 'undefined' ? window : globalThis);

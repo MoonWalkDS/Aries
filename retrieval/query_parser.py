@@ -181,14 +181,15 @@ def apply_edits(parsed: dict, edits: dict, known_names: list[str]) -> dict:
 
     known = set(known_names)
     names = [n for n in (edits.get("names") or []) if isinstance(n, str) and n in known]
+    required_names = names.copy()
     people = []
     for p in edits.get("people") or []:
         if not isinstance(p, dict) or p.get("gender") not in (None, "male", "female"):
             raise ValueError("người: gender phải là null/male/female")
-        t = text(p.get("text", ""))
+        name = p.get("name") if p.get("name") in known else None
+        t = text(p.get("text", "")) or name
         if not t:
             continue
-        name = p.get("name") if p.get("name") in known else None
         if name is None:
             found = find_names(t, names or known_names)
             name = found[0] if found else None
@@ -212,5 +213,17 @@ def apply_edits(parsed: dict, edits: dict, known_names: list[str]) -> dict:
         count_max = count
     if count_max is not None and count_max < count_min:
         count_max = None
-    return {**parsed, "names": names, "count": count, "count_min": count_min, "count_max": count_max,
-            "people": people, "group": group, "scene": scene, "edited": True}
+    result = {**parsed, "names": names, "count": count, "count_min": count_min, "count_max": count_max,
+              "people": people, "group": group, "scene": scene, "edited": True}
+    if "hour_filter" in edits:   # form web mới: lọc theo giờ và theo tên bắt buộc
+        hour_filter = text(edits["hour_filter"])
+        if hour_filter:
+            hour_range = re.fullmatch(r"([0-9]{1,2})(?:\s*[-–]\s*([0-9]{1,2}))?", hour_filter)
+            if not hour_range:
+                raise ValueError("Khung giờ phải theo dạng 09 hoặc 09-11.")
+            start, end = int(hour_range[1]), int(hour_range[2] or hour_range[1])
+            if not 0 <= start <= end <= 23:
+                raise ValueError("Khung giờ phải từ 00 đến 23 và giờ bắt đầu không vượt giờ kết thúc.")
+            hour_filter = f"{start:02d}" if start == end else f"{start:02d}-{end:02d}"
+        result.update(hour_filter=hour_filter, required_names=required_names)
+    return result

@@ -1,44 +1,148 @@
-# Castle Retrieval
+# Aries – Tìm ảnh Castle5000 bằng tiếng Việt
 
-Tìm ảnh trong bộ Castle5000 (5.000 ảnh camera bếp) theo câu mô tả tiếng Việt và nộp đáp án lên DRES.
-Repo chia làm ba hệ thống: **gán nhãn** (sinh dữ liệu), **truy vấn** (tìm ảnh), **nộp bài** (DRES), cùng thư mục
-`tools/` chứa các file `.bat` để chạy mọi thứ. Dữ liệu nằm trên Hugging Face (dataset riêng tư `DS314/img314`),
-không nằm trong git.
+Đồ án môn DS314, lớp DS314.R11, nhóm **Aries**.
 
-## Bắt đầu nhanh (Windows)
+| Thành viên | MSSV |
+|---|---|
+| Trần Kim Hiệu | 24520513 |
+| Lê Hoài Nam | 24521104 |
+| Nguyễn Bảo Long | 24521002 |
+| Nguyễn Minh Quốc | 25521539 |
 
-Cần: Python 3.12 (tick "Add to PATH" khi cài), Node.js 18+ nếu dùng viewer, tài khoản Hugging Face được cấp quyền
-đọc `DS314/img314`. GPU NVIDIA không bắt buộc; có thì truy vấn nhanh hơn. Mọi lệnh dưới đây chạy ở gốc repo
-(nhấp đúp file `.bat` trong `tools/` cũng được).
+**Bài toán:** cho một câu mô tả tiếng Việt, tìm đúng ảnh trong 5.000 ảnh camera bếp của bộ Castle5000, rồi nộp đáp án lên
+hệ thống thi DRES.
 
-1. Cài môi trường (một lần, vài phút):
+**Chức năng chính:**
+
+- Tách đề thành số người, từng người, nhóm, cảnh; sửa được ngay trên trang.
+- Xếp hạng ba lớp bằng BM25, SigLIP2 và ghép từng người trong đề với từng người trong ảnh.
+- Ẩn ảnh đã xem và khôi phục lại; ảnh đã ẩn không hiện lại ở truy vấn sau của cùng đề.
+- Xem từng frame trên dòng thời gian của cả giờ.
+- Kéo đề và nộp bài lên DRES.
+
+**Phiên bản:** mỗi phiên bản nằm trên một nhánh. `v1` tách đề theo luật; `v2` dùng Qwen 4B, YOLO26x và ghép người bằng
+Hungarian; `v3` (bản này) dùng lại bộ xếp hạng của `v1` và thêm tách đề bằng Qwen 4B hoặc OpenAI; `v4` cải tiến giao diện của `v3`,
+không đổi cách xếp hạng. Cả bốn phiên bản dùng chung giao diện web của `v4`.
+
+## Yêu cầu
+
+- Windows 10/11, Python 3.12. Node.js 18+ chỉ cần khi mở viewer nhãn hoặc chạy test giao diện.
+- Khoảng 20 GB đĩa trống cho thư viện, model và dữ liệu.
+- GPU NVIDIA không bắt buộc. Số đo dưới đây chạy trên RTX 4050 Laptop 6 GB. Chưa đo trên máy chỉ có CPU.
+- Mạng ở lần chạy đầu để tải SigLIP2 (khoảng 4,5 GB) và model dịch `opus-mt-vi-en`.
+- Tài khoản Hugging Face miễn phí. Dataset [`DS314/img314`](https://huggingface.co/datasets/DS314/img314) công khai, không cần xin quyền.
+
+Phiên bản thư viện đã chạy thử: Python 3.12.10, torch 2.11.0+cu128, open_clip_torch 4.3.0, transformers 5.27.1, numpy 2.5.5,
+huggingface_hub 2.8.0, sentencepiece 0.2.3. Danh sách đầy đủ ở `requirements.txt`.
+
+## Cài đặt
+
+Mọi lệnh trong README chạy bằng PowerShell ở **thư mục gốc của repo**.
+
+1. Cài môi trường. Lệnh này tạo `.venv`, cài thư viện và tạo `.env` từ `.env.example`:
 
    ```powershell
    .\tools\setup.bat
    ```
 
-2. Đăng nhập Hugging Face, dán token tạo ở huggingface.co → Settings → Access Tokens (một lần):
+2. Đăng nhập Hugging Face bằng token loại **Read** tạo ở huggingface.co → Settings → Access Tokens:
 
    ```powershell
    .venv\Scripts\hf.exe auth login
    ```
 
-3. Tải dữ liệu. Script hỏi cách lấy ảnh gốc: tải từ HF (khoảng 1,2 GB), dùng thư mục ảnh có sẵn trên máy, hoặc bỏ qua.
+3. Tải dữ liệu và ảnh gốc (riêng ảnh khoảng 1,2 GB):
 
    ```powershell
-   .\tools\download_data.bat
+   .\tools\download_data.bat --images download
    ```
 
-4. Mở web truy vấn (trình duyệt tự mở http://127.0.0.1:8314 sau khoảng 1–2 phút nạp model):
+   Đã có sẵn ảnh trên máy thì thay `download` bằng đường dẫn thư mục ảnh.
 
-   ```powershell
-   .\tools\run_app.bat
-   ```
+Sau bước 3, thư mục `data/` phải có:
 
-Trên trang: điền tài khoản DRES ở mục **Cấu hình DRES** (lưu vào `.env`), dán đề rồi bấm **Tìm**, hoặc bấm
-**Truy vấn lại** để lấy đề đang chạy trên DRES. Dòng dưới ô nhập cho thấy engine hiểu đề thế nào (số người, từng
-người, cảnh) và số ảnh còn lại sau mỗi lớp. Bấm ảnh để xem lớn; người được ghép với đề có khung xanh. **Nộp** hỏi
-xác nhận trước khi gửi.
+```
+data/
+  dataset/images/                    5.000 ảnh, ví dụ 08_1002.jpg
+  dataset/raw/teacher_metadata.csv   mô tả ảnh của thầy
+  exports/castle_dataset.jsonl       nhãn người, vùng, vật thể của từng ảnh
+  exports/caption/captions.jsonl     caption tiếng Việt
+  exports/embeddings/                vector ảnh và vector người
+  exports/search_index/              chỉ mục dựng sẵn
+```
+
+## Bốn lệnh chính
+
+Cả bốn lệnh dưới đây dùng cách tách đề theo luật (`rule`), nên không cần Qwen hay API key. Mỗi lệnh mất khoảng 1–2 phút để nạp model.
+
+### 1. Tạo index
+
+```powershell
+.venv\Scripts\python.exe retrieval\build_search_index.py
+```
+
+- **Đầu vào:** `castle_dataset.jsonl`, `captions.jsonl`, `teacher_metadata.csv`.
+- **Đầu ra:** `data/exports/search_index/`. Lệnh **ghi đè** chỉ mục đang có.
+- **Mong đợi:** chạy khoảng 5 phút trên máy đo, dòng cuối là `Xong: 14164 người, 68308 câu cảnh -> ...\search_index`.
+- Bước tải dữ liệu đã kèm chỉ mục dựng sẵn, nên chỉ cần chạy lại khi nhãn hoặc caption thay đổi.
+
+### 2. Truy vấn
+
+```powershell
+.venv\Scripts\python.exe retrieval\query.py "Một người đang mở tủ lạnh trong bếp." --top 5 --out data\runtime\query.json
+```
+
+- **Đầu vào:** một câu tiếng Việt.
+- **Đầu ra:** in hạng, ID ảnh và điểm; `--out` ghi kết quả đầy đủ ra JSON.
+- **Kết quả mẫu:**
+
+  ```
+    1  12_823  22.418
+    2  16_2017  21.641
+    3  12_831  21.514
+    4  16_2019  20.941
+    5  16_2018  20.854
+  ```
+
+### 3. Đánh giá
+
+```powershell
+.venv\Scripts\python.exe retrieval\benchmark120.py --run-id v3-rule
+```
+
+- **Đầu vào:** 120 truy vấn kèm đáp án trong `retrieval/benchmark120.jsonl`.
+- **Đầu ra:** `logs/<run-id>/` gồm `config.json` (lệnh, commit, máy chạy), `queries.jsonl` (top 20, hạng đúng, thời gian, lỗi
+  của từng câu) và `summary.json`. Lệnh dừng nếu `run-id` đã có, để không ghi đè log cũ.
+- **Mong đợi:** chạy khoảng 3–4 phút trên máy đo, ra kết quả sau:
+
+  | Hit@1 | Hit@5 | Hit@10 | Hit@20 | MRR@20 | Trung vị mỗi câu |
+  |---:|---:|---:|---:|---:|---:|
+  | .2417 | .4083 | .5167 | .6333 (76/120) | .3268 | khoảng 1 giây |
+
+Kết quả được chấm theo đúng ID ảnh. Mỗi câu chỉ có một đáp án nên Hit@K bằng Recall@K. Thời gian gồm tách đề và xếp hạng, không gồm
+nạp model. Thêm `--parser slm` hoặc `--parser openai` để đo với Qwen 4B hoặc OpenAI, sau khi chuẩn bị như mục
+[Chọn cách tách đề](#chọn-cách-tách-đề). OpenAI có tính phí.
+
+### 4. Demo
+
+```powershell
+$env:ARIES_QUERY_PARSER = "rule"; .venv\Scripts\python.exe retrieval\web_app.py
+```
+
+- **Mong đợi:** in `Sẵn sàng: http://127.0.0.1:8314` và tự mở trình duyệt. Nhấn `Ctrl+C` để tắt.
+- **Đầu ra:** nhật ký tìm và nộp ở `data/runtime/search_logs/searches.jsonl`.
+- Không có tài khoản DRES vẫn tìm ảnh được: đóng hộp **Cấu hình DRES**, gõ đề rồi bấm **Tìm**.
+- Để chạy với Qwen 4B hoặc OpenAI, dùng `.\tools\run_app.bat`.
+
+## Dùng trang web
+
+- **Tìm:** dán đề rồi bấm **Tìm** hoặc `Ctrl+Enter`. Bấm **Truy vấn lại** để kéo đề đang chạy trên DRES.
+- **Sửa tách đề:** sửa ngay dưới ô đề rồi bấm **Tìm lại**. Nút **Ẩn form** (`F`) thu gọn phần này.
+- **Ẩn ảnh:** bấm **Loại**, hoặc trỏ chuột vào ảnh rồi nhấn `Delete` hoặc `X`. `Z` hoàn tác. Mở **Kho ảnh loại** để khôi phục. Trang chỉ
+  lưu ID trong trình duyệt, không xóa file ảnh.
+- **Xem từng frame:** mở ảnh lớn rồi bấm hoặc kéo trên dòng thời gian. `,` và `.` lùi hoặc tới một frame, `/` về ảnh gốc.
+- **Nộp:** trang hỏi xác nhận trước khi gửi, trừ khi đã tắt trong Setting. Tài khoản DRES điền ở **Cấu hình DRES** và lưu vào `.env`.
+- Nhấn `?` để xem đủ phím tắt. Khi thi, vào Setting → **Dùng cấu hình thi**.
 
 ## Cấu trúc
 
@@ -57,7 +161,9 @@ retrieval/               HỆ THỐNG TRUY VẤN
   search_engine.py         engine 3 lớp: layer1, layer2, layer3; model dịch + SigLIP2 (EmbeddingModels)
   build_search_index.py    dựng chỉ mục data/exports/search_index/
   web_app.py, index.html   web truy vấn + nộp DRES
-  evaluate.py              đánh giá trên dev_queries.json
+  query.py                 truy vấn một câu từ dòng lệnh
+  benchmark120.py          đánh giá 120 câu trong benchmark120.jsonl, ghi log vào logs/<run-id>/
+  evaluate.py              thử nhanh trên dev_queries.json
   search_log.py            nhật ký mọi lần tìm/nộp: data/runtime/search_logs/searches.jsonl
   rank_report.py           sau buổi thi: dò hạng ảnh đúng trong nhật ký, xuất CSV + bảng Recall@K
   common.py                hằng số, đường dẫn, hàm dùng chung
@@ -83,37 +189,38 @@ requirements.txt         thư viện máy local (setup.bat cài)
 Mỗi file tự chuyển về gốc repo rồi gọi một lệnh Python/Node, nên cũng chạy tay được, ví dụ
 `.venv\Scripts\python.exe retrieval\web_app.py`.
 
-## Chọn parser trên v3
+## Chọn cách tách đề
 
 Chạy `tools\run_app.bat` và chọn chế độ dùng cho **Tách đề** và **Tìm ảnh**.
 
 - `1` dùng Qwen 4B local. App dùng llama.cpp đang chạy trên cổng `8081` hoặc tự khởi động từ thư mục `.cache/ai-parser/`. Có thể chỉ định đường dẫn qua `ARIES_SLM_SERVER`, `ARIES_SLM_MODEL` và cổng qua `ARIES_SLM_PORT`.
-- `2` dùng OpenAI `gpt-6.2-sol`. Sao chép `.env.openai.example` thành `.env.openai` ở thư mục gốc của `v3` và điền giá trị `OPENAI_API_KEY`. Trình tách đề gửi văn bản đã đánh số đoạn đến OpenAI.
+- `2` dùng OpenAI `gpt-6.2-sol`. Sao chép `.env.openai.example` thành `.env.openai` ở gốc repo và điền giá trị `OPENAI_API_KEY`. Trình tách đề gửi văn bản đã đánh số đoạn đến OpenAI.
 - `3` dùng OpenAI với cùng cấu hình API để viết lại theo metadata, gợi ý nhãn người và lọc cứng theo màu áo tách được. Nếu chưa có `metadata/metadata.json`, hãy chạy `.venv\Scripts\python.exe retrieval\build_metadata.py` sau khi chuẩn bị dữ liệu.
 
-Trong **Sửa biến tách đề**, bạn có thể nhập giờ ghi hình (`09` hoặc `09-11`), đặt số người tối thiểu và tối đa, chọn các nhãn phải có trong ảnh và gán một nhãn cho từng cụm người. Ô khung giờ để trống mặc định.
+Ngay dưới ô đề, mỗi cụm người, nhóm, cảnh là một dòng sửa được tại chỗ; sửa xong bấm **Tìm lại** hoặc `Enter`. Ở đó bạn có thể nhập giờ ghi hình (`09` hoặc `09-11`), đặt số người tối thiểu và tối đa, chọn các nhãn phải có trong ảnh và gán một nhãn cho từng cụm người. Ô khung giờ để trống mặc định.
 
-Để đối chứng theo luật trên cùng index và bộ xếp hạng, khởi tạo `SearchEngine(parser_mode="rule")` trong mã benchmark.
+Menu này không có cách tách theo luật. Để dùng cách đó, chạy lệnh ở mục [Demo](#4-demo).
 
 ## Truy vấn hoạt động thế nào
 
 Thiết kế chi tiết: `docs/retrieval-design.md`. Code: `retrieval/search_engine.py`, mỗi lớp là một hàm.
 
-1. **Tách đề bằng SLM** (`SearchEngine.parse_query`): mô tả từng người và ràng buộc số người. Các câu gốc cung cấp nội dung cho kênh cảnh.
+1. **Tách đề** bằng Qwen 4B, OpenAI hoặc theo luật (`SearchEngine.parse_query`): mô tả từng người và ràng buộc số người. Các câu gốc cung cấp nội dung cho kênh cảnh.
 2. **Lớp 1** (`layer1`), cả 5.000 ảnh: số người (khớp detector hoặc mô tả của thầy; đề nêu rõ số người thì gần như bắt
    buộc), tên, BM25 + SigLIP2 trên caption và mô tả của thầy, ảnh SigLIP2. Giữ 1.000 ảnh.
 3. **Lớp 2** (`layer2`): ghép một-một từng cụm-người với một người trong ảnh, dựa trên nhãn trang phục, hành động,
    vùng, giới tính và crop ảnh. Giữ 200 ảnh.
 4. **Lớp 3** (`layer3`): chi tiết cảnh còn lại xếp hạng cuối.
 
-Đánh giá: `.venv\Scripts\python.exe retrieval\evaluate.py` (7 đề trong `retrieval/dev_queries.json`).
+Ngoài bộ 120 câu ở mục [Đánh giá](#3-đánh-giá), `retrieval\evaluate.py` thử nhanh cách BTC thêm dần gợi ý trên 7 đề trong
+`retrieval/dev_queries.json`. Lệnh này cần Qwen 4B.
 
 Nhật ký buổi thi: `web_app.py` ghi mỗi lần tìm (câu truy vấn, bản sửa tay, danh sách id kết quả) và mỗi lần nộp
 vào `data/runtime/search_logs/searches.jsonl`, kèm task DRES đang chạy và tên hệ thống (branch + commit; đặt
 `SEARCH_SYSTEM=...` để đổi tên). Sau buổi thi, khi có đáp án (CSV `task,image_ids` theo taskId hoặc taskTemplateId,
 hoặc JSON `{task: [id, ...]}`):
 
-    .venv\Scripts\python.exe retrievalank_report.py --truth dap_an.csv
+    .venv\Scripts\python.exe retrieval\rank_report.py --truth dap_an.csv
 
 In bảng Recall@K (số chính: cửa sổ ±3 khung cùng giờ) và ghi `searches.csv`, `tasks.csv`, `summary.md` vào
 `data/runtime/search_logs/report/`.

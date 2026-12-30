@@ -11,6 +11,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 EXPORTS_DIR = REPO_ROOT / "data" / "exports"
 SIGLIP_MODEL, SIGLIP_WEIGHTS = "ViT-SO400M-16-SigLIP2-384", "webli"   # trùng labeling/config.yaml adl.clip
 TRANSLATION_MODEL = "Helsinki-NLP/opus-mt-vi-en"
+TRANSLATION_REVISION = "c8d2853e77f5fae31124d993e0b35176b1c8914e"   # ghim: `main` đổi thì bản dịch và số đo có thể lệch
 
 
 def split_sentences(text: str) -> list[str]:

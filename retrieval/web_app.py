@@ -247,7 +247,7 @@ if __name__ == "__main__":
     llama = LlamaServerParser() if selected_parser == "slm" else None
     try:
         if llama is not None and not llama.is_up():
-            print("Đang khởi động Qwen 4B local...")
+            print("Đang khởi động Qwen 4B local (tối đa 2 phút)...")
             try:
                 llama.start()
             except (OSError, RuntimeError) as exc:

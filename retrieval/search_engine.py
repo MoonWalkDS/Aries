@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from common import EXPORTS_DIR, SIGLIP_MODEL, SIGLIP_WEIGHTS, TRANSLATION_MODEL, remove_accents, zscore
+from common import EXPORTS_DIR, SIGLIP_MODEL, SIGLIP_WEIGHTS, TRANSLATION_MODEL, TRANSLATION_REVISION, remove_accents, zscore
 from query_parser import apply_edits, parse_query
 from text_match import BM25, assign_one_to_one, tokenize
 
@@ -74,8 +74,8 @@ class EmbeddingModels:
         siglip.visual = torch.nn.Identity()
         self.siglip = (siglip.half() if self.device == "cuda" else siglip).to(self.device).eval()
         self.siglip_tokenizer = open_clip.get_tokenizer(SIGLIP_MODEL)
-        self.translation_tokenizer = MarianTokenizer.from_pretrained(TRANSLATION_MODEL)
-        self.translator = MarianMTModel.from_pretrained(TRANSLATION_MODEL).to(self.device).eval()
+        self.translation_tokenizer = MarianTokenizer.from_pretrained(TRANSLATION_MODEL, revision=TRANSLATION_REVISION)
+        self.translator = MarianMTModel.from_pretrained(TRANSLATION_MODEL, revision=TRANSLATION_REVISION).to(self.device).eval()
         if self.device == "cuda":
             self.translator.half()
 

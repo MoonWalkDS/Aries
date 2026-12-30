@@ -119,7 +119,9 @@ def detect_boxes(
 
         patch_torchvision_nms()
         yolo = YOLO(str(cfg.YOLO_PATH))
-        for image_id in missing:
+        for done, image_id in enumerate(missing):
+            if done % 250 == 0:
+                print(f"Tìm người bằng YOLO26x: {done}/{len(missing)} ảnh", flush=True)
             path = paths.get(image_id)
             if path is None:
                 boxes_by_id[image_id] = []
@@ -233,6 +235,8 @@ def embed_crops(model, processor, crops: dict[str, list], candidates: list[str],
         parts = []
         batch_size = 32
         for start in range(0, len(flat), batch_size):
+            if start % (batch_size * 50) == 0:
+                print(f"Tính vector người bằng SigLIP2: {start}/{len(flat)}", flush=True)
             batch = flat[start:start + batch_size]
             inputs = processor(images=batch, return_tensors="pt")
             inputs = {key: value.to(model.device) for key, value in inputs.items()}

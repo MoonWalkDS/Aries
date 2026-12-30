@@ -241,11 +241,14 @@ requirements.txt         thư viện máy local (setup.bat cài)
 |---|---|
 | `setup.bat` | Tạo `.venv`, cài thư viện (torch CUDA nếu có GPU NVIDIA), cài viewer, tạo `.env` từ `.env.example` |
 | `download_data.bat` | Tải `data/` từ HF. Không tham số thì hỏi; hoặc `--images download`, `--images skip`, `--images D:\anh` |
-| `run_app.bat` | Web truy vấn + nộp DRES. Cần đã tạo index và có Qwen 4B. `--no-browser` để không mở trình duyệt |
+| `run_app.bat` | Web truy vấn + nộp DRES. Cần có `metadata/metadata.json` và Qwen 4B. Lần đầu tự quét ảnh để tạo chỉ mục người. `--no-browser` để không mở trình duyệt |
 | `run_viewer.bat` | Viewer duyệt và sửa nhãn ở http://127.0.0.1:5173 (xem `labeling/label_viewer/README.md`) |
 | `build_index.bat` | Dựng lại `metadata.json` và chỉ mục của engine cũ sau khi caption hoặc nhãn đổi |
 | `run_tests.bat` | Chạy toàn bộ test (pytest + viewer) |
 | `upload_data.bat` | Chủ dữ liệu: đẩy `data/` lên HF. Hỏi xác nhận trước khi đẩy |
+
+Bấm đúp để mở được. Mỗi file in việc đang làm và giữ cửa sổ mở khi kết thúc: `[XONG]` là chạy xong, `[CHƯA XONG]` là dừng vì lỗi
+hoặc bị huỷ, lý do nằm ngay phía trên. Nhấn phím bất kỳ để đóng.
 
 Mỗi file tự chuyển về gốc repo rồi gọi một lệnh Python/Node, nên cũng chạy tay được, ví dụ
 `.venv\Scripts\python.exe retrieval\web_app.py`.

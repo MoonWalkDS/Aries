@@ -1,8 +1,15 @@
 @echo off
 chcp 65001 >nul
 setlocal
+rem _khung.bat gọi lại file này rồi báo kết quả và giữ cửa sổ mở.
+if "%ARIES_FRAME%"=="%~n0" goto main
+call "%~dp0_khung.bat" "%~f0" %*
+exit /b %errorlevel%
+:main
 rem File nằm trong tools/: mọi lệnh chạy từ gốc repo.
 cd /d "%~dp0.."
+title Aries - Đẩy dữ liệu lên Hugging Face
+echo === Đẩy dữ liệu lên Hugging Face ===
 if not exist ".venv\Scripts\python.exe" (
   echo Chưa cài môi trường. Chạy tools\setup.bat trước.
   exit /b 1

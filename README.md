@@ -4,10 +4,10 @@
 
 | Thành viên | MSSV |
 |---|---|
-| Trần Kim Hiệu | *(bổ sung)* |
-| Lê Hoài Nam | *(bổ sung)* |
-| Nguyễn Bảo Long | *(bổ sung)* |
-| Nguyễn Minh Quốc | *(bổ sung)* |
+| Trần Kim Hiệu | 24520513 |
+| Lê Hoài Nam | 24521104 |
+| Nguyễn Bảo Long | 24521002 |
+| Nguyễn Minh Quốc | 25521539 |
 
 **Bài toán:** cho một câu mô tả tiếng Việt, tìm đúng ảnh trong 5.000 ảnh camera bếp của bộ Castle5000, rồi nộp đáp án lên
 hệ thống thi DRES.
@@ -30,7 +30,7 @@ của `v3`, không đổi cách xếp hạng.
 - Khoảng 20 GB đĩa trống cho thư viện, model và dữ liệu.
 - GPU NVIDIA không bắt buộc. Số đo dưới đây chạy trên RTX 4050 Laptop 6 GB. Chưa đo trên máy chỉ có CPU.
 - Mạng ở lần chạy đầu để tải SigLIP2 (khoảng 4,5 GB) và model dịch `opus-mt-vi-en`.
-- Tài khoản Hugging Face có quyền đọc dataset `DS314/img314`. Chưa có quyền thì liên hệ nhóm.
+- Tài khoản Hugging Face miễn phí. Dataset [`DS314/img314`](https://huggingface.co/datasets/DS314/img314) công khai, không cần xin quyền.
 
 Phiên bản thư viện đã chạy thử: Python 3.12.10, torch 2.11.0+cu128, open_clip_torch 4.3.0, transformers 5.27.1, numpy 2.5.5,
 huggingface_hub 2.8.0, sentencepiece 0.2.3. Danh sách đầy đủ ở `requirements.txt`.
@@ -45,7 +45,7 @@ Mọi lệnh trong README chạy bằng PowerShell ở **thư mục gốc của 
    .\tools\setup.bat
    ```
 
-2. Đăng nhập Hugging Face bằng token tạo ở huggingface.co → Settings → Access Tokens:
+2. Đăng nhập Hugging Face bằng token loại **Read** tạo ở huggingface.co → Settings → Access Tokens:
 
    ```powershell
    .venv\Scripts\hf.exe auth login

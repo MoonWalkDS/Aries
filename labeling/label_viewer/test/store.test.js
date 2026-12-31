@@ -426,3 +426,15 @@ test('box người tự vẽ: đặt tên như người, mô hình đoán từ l
   s.undo();
   assert.equal(s.identitySummary().names['Bình'], 1);
 });
+
+test('hàng "Chưa có nhãn": người chưa có nhãn nào, gợi ý theo dự đoán của mô hình, cả box tự vẽ', () => {
+  const root = fixture();
+  fs.writeFileSync(path.join(root, 'annotations/adl_people/action_pred.json'), JSON.stringify({ '09_3_p02': { label: 'sitting', gap: 1.5 } }));
+  const s = new Store(root);
+  const { id } = s.manualOp({ action: 'add', image_id: '08_1', box: [10, 20, 110, 220] });
+  const items = s.actionMembers({ unlabeled: true });
+  assert.deepEqual(items.map((x) => [x.id, x.label]), [['09_3_p02', 'sitting'], [id, null]]);
+  assert.equal(s.actionSummary().unlabeled, 2);
+  s.apply([{ profile: 'people', key: id, action: 'set', label: 'sitting' }]);
+  assert.deepEqual(s.actionMembers({ unlabeled: true }).map((x) => x.id), ['09_3_p02']);
+});

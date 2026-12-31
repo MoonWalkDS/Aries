@@ -17,8 +17,13 @@ from pathlib import Path
 
 import numpy as np
 
-from common import EXPORTS_DIR, SIGLIP_MODEL, SIGLIP_WEIGHTS, TRANSLATION_MODEL, remove_accents, zscore
-from query_parser import apply_edits, parse_query
+from common import EXPORTS_DIR, REPO_ROOT, SIGLIP_MODEL, SIGLIP_WEIGHTS, TRANSLATION_MODEL, TRANSLATION_REVISION, remove_accents, zscore
+from ai_parser import openai_parser
+from ai_query_adapter import QueryParserError, parse_ai_query
+from crop_metadata import MetadataConstraints
+from query_parser import apply_edits, parse_query as parse_rule_query
+from person_label_notes import equivalent_labels
+from shirt_color_filter import color_requirements
 from text_match import BM25, assign_one_to_one, tokenize
 
 SEARCH_INDEX_DIR = EXPORTS_DIR / "search_index"
@@ -26,17 +31,17 @@ IMAGE_EMBEDDINGS_DIR = EXPORTS_DIR / "embeddings"   # embedding ảnh SigLIP2 do
 KEEP_AFTER_LAYER1, KEEP_AFTER_LAYER2 = 1000, 200
 UNMATCHED_PERSON_SCORE = -1.5   # cụm-người không ghép được ai (detector bỏ sót người): thấp nhưng không loại ảnh
 NAME_MATCH_BONUS = 10.0         # lớn hơn tổng điểm các kênh khác: cụm có tên ("Thầy Linh") gần như buộc ghép đúng người đó
-WEIGHTS = {                     # chọn trên 7 đề dev (2026-11-21)
-    "people_count": 1.0,
-    "people_count_exact": 6.0,  # đề nêu rõ số người ("có 0 người", "không có ai khác") -> gần như điều kiện bắt buộc
-    "name": 1.5,
-    "bm25_vi": 1.0,
-    "bm25_en": 1.0,
-    "sentence_similarity": 1.0,
+WEIGHTS = {
+    "people_count": 0.5,
+    "people_count_exact": 3.0,
+    "name": 1.125,
+    "bm25_vi": 0.5,
+    "bm25_en": 0.5,
+    "sentence_similarity": 0.5,
     "image": 2.0,
-    "person_match": 3.0,
-    "person_crop": 2.0,
-    "scene_detail": 1.0,
+    "person_match": 4.5,
+    "person_crop": 3.0,
+    "scene_detail": 0.75,
 }
 WRONG_GENDER_PENALTY = 2.0
 ACTION_KEYWORD_BONUS = 1.0
@@ -44,7 +49,7 @@ ACTION_KEYWORD_BONUS = 1.0
 ACTION_KEYWORDS = {
     "cooking at the stove": ["nau", "chien", "xao", "dao chao"],
     "preparing food": ["chuan bi do an", "chuan bi thuc an", "so che", "cat", "thai", "lam do an"],
-    "washing dishes": ["rua chen", "rua bat", "rua do", "rua"],
+    "washing dishes": ["rua chen", "rua bat", "rua dia", "rua do", "rua xoong", "rua noi"],
     "sitting": ["ngoi"],
     "getting items from a cabinet": ["lay do", "ngan keo", "tu bep"],
     "walking": ["dang di", "di qua", "di lai", "di bo", "di ngang"],
@@ -74,8 +79,8 @@ class EmbeddingModels:
         siglip.visual = torch.nn.Identity()
         self.siglip = (siglip.half() if self.device == "cuda" else siglip).to(self.device).eval()
         self.siglip_tokenizer = open_clip.get_tokenizer(SIGLIP_MODEL)
-        self.translation_tokenizer = MarianTokenizer.from_pretrained(TRANSLATION_MODEL)
-        self.translator = MarianMTModel.from_pretrained(TRANSLATION_MODEL).to(self.device).eval()
+        self.translation_tokenizer = MarianTokenizer.from_pretrained(TRANSLATION_MODEL, revision=TRANSLATION_REVISION)
+        self.translator = MarianMTModel.from_pretrained(TRANSLATION_MODEL, revision=TRANSLATION_REVISION).to(self.device).eval()
         if self.device == "cuda":
             self.translator.half()
 
@@ -104,14 +109,35 @@ class EmbeddingModels:
 
 
 def _mentions_action(clause_no_accent: str, action: str | None) -> bool:
+    if action == "washing dishes":
+        clause_no_accent = re.sub(r"\b(?:bon|chau|voi|may) rua\b", "", clause_no_accent)
     return any(re.search(rf"(?<!\w){w}(?!\w)", clause_no_accent) for w in ACTION_KEYWORDS.get(action or "", []))
 
 
 class SearchEngine:
     def __init__(self, device: str | None = None, index_dir: Path = SEARCH_INDEX_DIR, models: EmbeddingModels | None = None,
-                 image_embeddings_dir: Path | None = IMAGE_EMBEDDINGS_DIR) -> None:
+                 image_embeddings_dir: Path | None = IMAGE_EMBEDDINGS_DIR, *, parser_mode: str = "slm",
+                 weights=None, records_path=None, reranker=None, query_rewrite: bool = False) -> None:
+        if parser_mode not in ("slm", "openai", "rule"):
+            raise ValueError(f"Chế độ tách đề không hợp lệ: {parser_mode!r}")
+        if parser_mode == "openai":
+            try:
+                openai_parser.api_key()
+            except openai_parser.OpenAIQueryError as exc:
+                raise QueryParserError(str(exc)) from None
         import torch
+        from threading import Lock
 
+        self.weights = dict(WEIGHTS if weights is None else weights)
+        self.reranker = reranker
+        self._rank_lock = Lock()
+        self.query_rewrite = query_rewrite and parser_mode == "openai"
+        metadata_path = REPO_ROOT / "metadata" / "metadata.json"
+        self.rewrite_metadata = None
+        if self.query_rewrite and metadata_path.is_file():
+            self.rewrite_metadata = MetadataConstraints(metadata_path)
+
+        self.parser_mode = parser_mode
         images = json.loads((index_dir / "images.json").read_text(encoding="utf-8"))
         self.image_ids = images["ids"]
         self.image_row = {image_id: row for row, image_id in enumerate(self.image_ids)}
@@ -120,7 +146,7 @@ class SearchEngine:
         self.persons = json.loads((index_dir / "persons.json").read_text(encoding="utf-8"))
         self.scene_sentences = json.loads((index_dir / "scene_sentences.json").read_text(encoding="utf-8"))
         self.records = {}
-        with open(EXPORTS_DIR / "castle_dataset.jsonl", encoding="utf-8") as f:
+        with open(records_path or EXPORTS_DIR / "castle_dataset.jsonl", encoding="utf-8") as f:
             for line in f:
                 record = json.loads(line)
                 if record["image_id"] in self.image_row:
@@ -145,6 +171,7 @@ class SearchEngine:
         self.bm25_image_en = BM25([tokenize(" ".join(texts)) for texts in image_text_en])
         self.bm25_person_vi = BM25([tokenize(person["vi"]) for person in self.persons])
         self.person_gender = np.array([person["gender"] or "" for person in self.persons])
+        self.person_name_tokens = [set(tokenize(person["vi"])) for person in self.persons]
 
         self.models = models or EmbeddingModels(device)
         device, dtype = self.models.device, (torch.float16 if self.models.device == "cuda" else torch.float32)
@@ -204,14 +231,22 @@ class SearchEngine:
             for k in range(len(clauses)):
                 crop_score = np.zeros(len(self.persons))
                 crop_score[self.person_has_crop] = zscore(crop_similarity[k][self.person_has_crop])
-                scores[k] += WEIGHTS["person_crop"] * crop_score
+                scores[k] += self.weights["person_crop"] * crop_score
         for k, clause in enumerate(clauses):
             if clause.get("gender"):
                 scores[k] -= WRONG_GENDER_PENALTY * ((self.person_gender != "") & (self.person_gender != clause["gender"]))
             clause_no_accent = remove_accents(clause["text"])
             scores[k] += ACTION_KEYWORD_BONUS * np.array([_mentions_action(clause_no_accent, p["action"]) for p in self.persons], dtype=float)
             if clause.get("name"):
-                scores[k] += NAME_MATCH_BONUS * np.array([p["tag"] == clause["name"] for p in self.persons])
+                name_tokens = set(tokenize(clause["name"]))
+                names = equivalent_labels(clause["name"]) if self.query_rewrite else {clause["name"]}
+                scores[k] += NAME_MATCH_BONUS * np.array([
+                    1.0 if person["tag"] in names else
+                    min(0.4, len(name_tokens & tokens) / max(1, len(name_tokens)))
+                    for person, tokens in zip(self.persons, self.person_name_tokens)
+                ])
+            if labels := clause.get("label_hints"):
+                scores[k] += 0.5 * np.array([person["tag"] in labels for person in self.persons])
         return scores
 
     # ---- truy vấn: bước 0 (tách đề + nhúng) rồi 3 lớp lọc mềm ---------------------------------------------
@@ -225,18 +260,35 @@ class SearchEngine:
                 "sentence_vectors": vectors[:num_sentences], "clause_vectors": vectors[num_sentences:num_sentences + num_clauses],
                 "scene_vectors": vectors[num_sentences + num_clauses:-1], "whole_query_vector": vectors[-1:]}
 
-    def layer1(self, parsed: dict, encoded: dict) -> tuple[np.ndarray, dict, np.ndarray]:
+    def layer1(self, parsed: dict, encoded: dict, eligible=None) -> tuple[np.ndarray, dict, np.ndarray]:
         """Lớp 1, cả 5.000 ảnh: số người, tên, cảnh (BM25 + SigLIP2 text), ảnh SigLIP2.
         Trả (điểm từng ảnh, điểm từng thành phần, chỉ số KEEP_AFTER_LAYER1 ảnh cao nhất)."""
+        name_scores = np.zeros(len(self.image_ids))
+        if self.query_rewrite:
+            for names in {equivalent_labels(name) for name in parsed["names"]}:
+                matched = [self.images_with_name[name] for name in names if name in self.images_with_name]
+                if matched:
+                    name_scores += np.logical_or.reduce(matched)
+        else:
+            name_scores += sum(self.images_with_name[name] for name in parsed["names"])
         parts = {"count": self._people_count_score(parsed),
-                 "name": sum((self.images_with_name[name] for name in parsed["names"]), np.zeros(len(self.image_ids))),
-                 "scene": (WEIGHTS["bm25_vi"] * zscore(self.bm25_image_vi.score(tokenize(" ".join(parsed["sentences"]))))
-                           + WEIGHTS["bm25_en"] * zscore(self.bm25_image_en.score(tokenize(" ".join(encoded["english_sentences"]))))
-                           + WEIGHTS["sentence_similarity"] * zscore(self._scene_similarity(encoded["sentence_vectors"]))) / 3,
+                 "name": name_scores,
+                 "scene": (self.weights["bm25_vi"] * zscore(self.bm25_image_vi.score(tokenize(" ".join(parsed["sentences"]))))
+                           + self.weights["bm25_en"] * zscore(self.bm25_image_en.score(tokenize(" ".join(encoded["english_sentences"]))))
+                           + self.weights["sentence_similarity"] * zscore(self._scene_similarity(encoded["sentence_vectors"]))) / 3,
                  "image": self._image_similarity(encoded["whole_query_vector"], encoded["sentence_vectors"])}
-        count_weight = WEIGHTS["people_count_exact" if parsed["count"] is not None else "people_count"]
-        scores = count_weight * parts["count"] + WEIGHTS["name"] * parts["name"] + parts["scene"] + WEIGHTS["image"] * parts["image"]
-        return scores, parts, np.argsort(-scores)[:KEEP_AFTER_LAYER1]
+        count_weight = self.weights["people_count_exact" if parsed["count"] is not None else "people_count"]
+        scores = count_weight * parts["count"] + self.weights["name"] * parts["name"] + parts["scene"] + self.weights["image"] * parts["image"]
+        if self.query_rewrite and (rewrite := parsed.get("metadata_query")):
+            phrases = " ".join(item["text"] for item in rewrite["phrases"])
+            if phrases:
+                scores += 0.25 * zscore(self.bm25_image_vi.score(tokenize(phrases)))
+            if self.rewrite_metadata is not None:
+                scores += 0.5 * self.rewrite_metadata.score_rewrite(parsed, self.image_ids)
+        order = np.argsort(-scores)
+        if eligible is not None:
+            order = order[eligible[order]]
+        return scores, parts, order[:KEEP_AFTER_LAYER1]
 
     def layer2(self, parsed: dict, encoded: dict, layer1_scores: np.ndarray, kept_after_layer1: np.ndarray) -> tuple[np.ndarray, np.ndarray, dict, np.ndarray]:
         """Lớp 2, trên ảnh qua lớp 1: ghép một-một cụm-người với người trong ảnh.
@@ -259,7 +311,7 @@ class SearchEngine:
                 matches[image] = [{"clause": c["text"], "person": self.persons[persons_here[j]]["id"], "tag": self.persons[persons_here[j]]["tag"],
                                    "box": self.persons[persons_here[j]]["box"]} if j is not None else {"clause": c["text"], "person": None}
                                   for c, j in zip(parsed["people"], assigned)]
-            scores[kept_after_layer1] = layer1_scores[kept_after_layer1] + WEIGHTS["person_match"] * zscore(person_match[kept_after_layer1])
+            scores[kept_after_layer1] = layer1_scores[kept_after_layer1] + self.weights["person_match"] * zscore(person_match[kept_after_layer1])
         kept_after_layer2 = kept_after_layer1[np.argsort(-scores[kept_after_layer1])][:KEEP_AFTER_LAYER2]
         return scores, person_match, matches, kept_after_layer2
 
@@ -271,18 +323,67 @@ class SearchEngine:
             kept = kept_after_layer2
             scene_detail[kept] = (zscore(self._scene_similarity(encoded["scene_vectors"])[kept])
                                   + zscore(self.bm25_image_vi.score(tokenize(" ".join(parsed["scene"])))[kept])) / 2
-            scores[kept] = layer2_scores[kept] + WEIGHTS["scene_detail"] * scene_detail[kept]
+            scores[kept] = layer2_scores[kept] + self.weights["scene_detail"] * scene_detail[kept]
         return scores, scene_detail
 
+    def parse_query(self, query: str) -> dict:
+        if self.parser_mode == "rule":
+            return parse_rule_query(query, self.known_names)
+        rewrite = getattr(self, "query_rewrite", False)
+        metadata = getattr(self, "rewrite_metadata", None)
+        return parse_ai_query(
+            query, self.known_names, use_openai=self.parser_mode == "openai",
+            rewrite=rewrite, label_catalog=metadata.label_catalog if rewrite and metadata is not None else None,
+        )
+
     def search(self, query: str, top: int = 200, edits: dict | None = None) -> dict:
+        if self.reranker is None:
+            return self._search(query, top, edits)
+        # A request owns the GPU through all embedding and crop stages.
+        with self._rank_lock:
+            return self._search(query, top, edits)
+
+    def _eligible_images(self, parsed):
+        hour = parsed.get("hour_filter")
+        minimum, maximum = parsed.get("count_filter", (None, None))
+        required_names = parsed.get("required_names", ())
+        requirements = color_requirements(parsed) if getattr(self, "query_rewrite", False) else ()
+        if not (hour or minimum is not None or maximum is not None or required_names or requirements):
+            return None
+        eligible = np.ones(len(self.image_ids), dtype=bool)
+        if hour:
+            start, end = hour[:2], hour[-2:]
+            eligible &= [start <= image.split("_", 1)[0] <= end for image in self.image_ids]
+        if minimum is not None or maximum is not None:
+            counts = np.stack([self.people_count_detector, self.people_count_teacher])
+            eligible &= ((counts >= (minimum if minimum is not None else 0))
+                         & (counts <= (maximum if maximum is not None else np.inf))).any(axis=0)
+        for name in required_names:
+            names = equivalent_labels(name) if self.query_rewrite else (name,)
+            eligible &= np.logical_or.reduce([self.images_with_name[n] for n in names if n in self.images_with_name])
+        if requirements:
+            if self.rewrite_metadata is None:
+                raise QueryParserError("Thiếu metadata/metadata.json để lọc màu áo. Hãy dựng metadata trước.")
+            color_ids = self.rewrite_metadata.color_compatible_ids(requirements)
+            eligible &= [image in color_ids for image in self.image_ids]
+        return eligible
+
+    def _search(self, query: str, top: int, edits: dict | None) -> dict:
         """edits: bản tách đề người dùng sửa tay trên web (xem `apply_edits`); None = tự tách."""
-        parsed = parse_query(query, self.known_names)
+        if edits is not None and self.parser_mode == "openai":
+            parsed = parse_rule_query(query, self.known_names)
+        else:
+            parsed = self.parse_query(query)
         if edits is not None and parsed["sentences"]:
             parsed = apply_edits(parsed, edits, self.known_names)
         if not parsed["sentences"]:
             return {"sentences": [], "english": [], "names": [], "parsed": parsed, "layers": [len(self.image_ids), 0, 0], "results": []}
+        eligible = self._eligible_images(parsed)
+        if eligible is not None and not eligible.any():
+            return {"sentences": parsed["sentences"], "english": [], "names": parsed["names"], "parsed": parsed,
+                    "layers": [len(self.image_ids), 0, 0], "results": []}
         encoded = self._encode_query(parsed)
-        layer1_scores, layer1_parts, kept_after_layer1 = self.layer1(parsed, encoded)
+        layer1_scores, layer1_parts, kept_after_layer1 = self.layer1(parsed, encoded, eligible)
         layer2_scores, person_match, matches, kept_after_layer2 = self.layer2(parsed, encoded, layer1_scores, kept_after_layer1)
         layer3_scores, scene_detail = self.layer3(parsed, encoded, layer2_scores, kept_after_layer2)
 
@@ -291,6 +392,23 @@ class SearchEngine:
         passed_layer1[kept_after_layer1], passed_layer2[kept_after_layer2] = True, True
         final_scores = np.where(passed_layer2, layer3_scores, np.where(passed_layer1, layer2_scores, layer1_scores))
         order = np.lexsort((-final_scores, ~passed_layer1, ~passed_layer2))   # qua lớp 3 > dừng ở lớp 2 > còn lại
+        if eligible is not None:
+            order = order[eligible[order]]
+        ranking_profile = "hybrid"
+        if self.reranker is not None:
+            ranker_parsed = None if edits is None and self.parser_mode == "rule" else parsed
+            eligible_ids = None if eligible is None else {
+                self.image_ids[row] for row in np.flatnonzero(eligible)
+            }
+            if eligible_ids is None:
+                preferred = self.reranker.rank(query, ranker_parsed)
+            else:
+                preferred = self.reranker.rank(query, ranker_parsed, eligible_ids=eligible_ids)
+            ordered = dict.fromkeys(self.image_row[image] for image in preferred
+                                    if eligible_ids is None or image in eligible_ids)
+            ordered.update(dict.fromkeys(order))
+            order = list(ordered)
+            ranking_profile = "crop_top40"
         results = []
         for image in order[:top]:
             results.append({"id": self.image_ids[image], "score": round(float(final_scores[image]), 3),
@@ -300,7 +418,7 @@ class SearchEngine:
                                                   "image": round(float(layer1_parts["image"][image]), 2),
                                                   "person": round(float(person_match[image]), 2), "final": round(float(scene_detail[image]), 2)}}})
         return {"sentences": parsed["sentences"], "english": encoded["english_sentences"], "names": parsed["names"], "parsed": parsed,
-                "layers": [len(self.image_ids), len(kept_after_layer1), len(kept_after_layer2)], "results": results}
+                "layers": [len(self.image_ids), len(kept_after_layer1), len(kept_after_layer2)], "results": results, "ranking_profile": ranking_profile}
 
     def rank_of(self, query: str, answers: set[str]) -> int:
         """Hạng (từ 1) của ảnh đúng đầu tiên; dùng cho đánh giá."""

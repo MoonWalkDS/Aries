@@ -57,6 +57,18 @@ def test_assign_one_to_one_with_floor():
     assert assign_one_to_one(np.zeros((0, 3)), unmatched_score=-1.0) == (0.0, [])
 
 
+def test_assign_many_people_without_permutations(monkeypatch):
+    import text_match
+
+    def cannot_enumerate(*args):
+        raise AssertionError("Large assignments must avoid enumerating permutations")
+
+    monkeypatch.setattr(text_match, "_permutations", cannot_enumerate)
+    scores = np.ones((7, 8))
+    score, pairs = assign_one_to_one(scores, unmatched_score=-1.0, candidates_per_clause=8)
+    assert score == 7.0 and pairs == list(range(7))
+
+
 def test_parse_located_people_and_exact_count():
     q = parse_query("Một người phụ nữ mặc áo đen đang đi. Phía xa có ba người đang chuẩn bị đồ ăn", NAMES)
     assert len(q["people"]) == 1 and q["group"]["n"] == 3 and q["count_min"] == 4 and q["scene"] == []
@@ -64,6 +76,20 @@ def test_parse_located_people_and_exact_count():
     assert [p["text"] for p in q["people"]][1] == "Phía sau có một người mặc áo caro." and q["count"] == 2
     q = parse_query("Một người đàn ông đang nấu ăn. Chỉ có một người trong bếp.", NAMES)
     assert len(q["people"]) == 1 and q["count"] == 1
+
+
+def test_locative_person_clauses_keep_their_position_and_gender():
+    parsed = parse_query(
+        "Một người đàn ông ở cạnh bồn rửa, bên phải là người phụ nữ mặc áo đỏ. "
+        "Phía sau là người đeo kính ở tủ lạnh. Trên đảo bếp có nấm.", NAMES,
+    )
+    assert parsed["count_min"] == 3
+    assert [(p["text"], p["gender"]) for p in parsed["people"]] == [
+        ("Một người đàn ông ở cạnh bồn rửa", "male"),
+        ("bên phải là người phụ nữ mặc áo đỏ.", "female"),
+        ("Phía sau là người đeo kính ở tủ lạnh.", None),
+    ]
+    assert parsed["scene"] == ["Trên đảo bếp có nấm."]
 
 
 def test_plural_opening_is_shared_by_each_person():
@@ -89,6 +115,24 @@ def test_count_anywhere_and_photo_is_not_a_person():
     assert parse_query("Anh ấy mở tủ lạnh.", NAMES)["people"][0]["gender"] == "male"   # "anh ấy" vẫn là người
     q = parse_query("Một người đàn ông nấu ăn. Không có ai khác trong bếp.", NAMES)
     assert q["count"] == 1 and len(q["people"]) == 1
+
+
+def test_editor_accepts_manual_hour_and_independent_bounds():
+    import pytest
+
+    from query_parser import apply_edits
+
+    parsed = parse_query("Bếp có vài người.", NAMES)
+    result = apply_edits(parsed, {"hour_filter": "9 - 11", "count_min": None, "count_max": 2,
+                                  "names": ["Linh"]}, NAMES)
+    assert result["hour_filter"] == "09-11"
+    assert result["count_filter"] == [None, 2]
+    assert result["required_names"] == ["Linh"]
+    blank = apply_edits(parsed, {"hour_filter": "", "count_min": None, "count_max": None}, NAMES)
+    assert blank["hour_filter"] == "" and blank["count_filter"] == [None, None]
+    for edits in ({"hour_filter": "11-09"}, {"hour_filter": "24"}, {"count_min": 3, "count_max": 2}):
+        with pytest.raises(ValueError):
+            apply_edits(parsed, edits, NAMES)
 
 
 def test_apply_edits_overrides_and_validates():

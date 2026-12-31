@@ -25,3 +25,18 @@ def test_convert_keeps_nam_fields_and_everything_else():
     assert m["vat_the"][0] == {"ten": "chai", "ten_en": "bottle", "so_luong": 2}
     assert m["ten_nguoi"] == ["Sơ mi xanh"] and m["so_nguoi_thay"] == 2 and m["caption"] == "caption vi"
     assert m["goc"] is RECORD
+
+
+def test_person_record_keeps_every_label_with_its_source():
+    from build_metadata import person_record
+
+    drawn = {**PERSON, "id": "14_265_m01", "source": "manual", "score": None, "zone": "sink",
+             "action": {"label": "washing dishes", "label_vi": "rửa chén bát", "source": "human"},
+             "identity": {"name": "Sơ mi xanh", "source": "model", "predicted": {"name": "Sơ mi xanh", "prob": 0.71, "track": True}},
+             "attributes": {"gender": "male", "top": "shirt", "holding": ["cup"], "view": "front"}, "attributes_source": "outfit"}
+    m = person_record(drawn)
+    assert (m["nguon_box"], m["diem_do"], m["vung"], m["hanh_dong_en"], m["nguon_hanh_dong"]) == ("manual", None, "sink", "washing dishes", "human")
+    assert (m["nguon_ten"], m["xac_suat_ten"], m["ten_theo_vet"]) == ("model", 0.71, True)
+    assert m["ngoai_hinh"] == {"gender": "male", "top": "shirt"} and m["dang_cam"] == ["cup"] and m["huong"] == "front"
+    m = convert(RECORD)
+    assert (m["anh"], m["gio"], m["nguoi"][0]["nguon_box"]) == ("14_265", "14", "detector")

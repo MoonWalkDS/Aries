@@ -46,7 +46,7 @@ CAPTION_KW = {
     "sitting": r"sitting|seated", "getting items from a cabinet": r"cabinet|drawer|shelf|reaching", "cleaning": r"clean|wip",
     "throwing away trash": r"trash|\bbin\b|garbage", "making a hot drink": r"coffee|\btea\b|kettle|\bmug",
 }
-FEATURES = ("vlm", "siglip", "zone_ok", "zone_bad", "caption", "caption_person", "roi", "prior", "zone_prior")
+FEATURES = ("vlm", "siglip", "zone_ok", "zone_bad", "caption", "caption_person", "roi", "prior", "embed_clf", "zone_prior")
 # Luật cứng theo vùng: chỉ những ca chắc chắn. Vùng là hình chữ nhật chồng nhau, nên các hành động khác dùng
 # xác suất theo vùng học từ nhãn người duyệt (zone_prior), không cấm cứng (vd pha đồ uống có cả ở đảo bếp).
 FRIDGE = "opening the refrigerator"
@@ -181,14 +181,26 @@ def build(cfg: dict[str, Any], data_dir: Path, jsons_dir: Path, alpha: float = M
     store = jsons_dir / "adl_people"
     approved = read_json(store / "approved.json")
     human = {pid: e["label"] for pid, e in approved.items() if e.get("source") == "human" and e["label"] in names}
+    # box người tự vẽ: hành động người gán trong label_viewer (manual_boxes.json) cũng là nhãn người duyệt để học;
+    # embedding lấy từ enrich.manual_people (manual_people.npz, tạo lúc gộp). Nhãn tự gõ không thuộc bộ lớp nên bỏ.
+    manual_file = jsons_dir / "manual_boxes.json"
+    manual_label = {m["id"]: m["label"] for items in (read_json(manual_file) if manual_file.exists() else {}).values()
+                    for m in items if m.get("kind") == "person" and m.get("label") in names and not m.get("custom")}
     vlm: dict[str, str] = {}
     for line in (store / "vlm_reviews.jsonl").read_text(encoding="utf-8").splitlines():
         row = json.loads(line)
         if row.get("choice"):
             vlm[row["image_id"]] = row["choice"]
     ids = [Path(str(n)).stem for n in read_json(data_dir / "people" / "ids.json")]
+    vectors = np.load(data_dir / "people" / "embeddings.npy").astype(np.float32)
+    manual_npz = data_dir / "people" / "manual_people.npz"
+    if manual_npz.exists():
+        with np.load(manual_npz) as m:
+            if len(m["ids"]) and m["vectors"].shape[1] == vectors.shape[1]:
+                ids, vectors = ids + [str(i) for i in m["ids"]], np.concatenate([vectors, m["vectors"].astype(np.float32)])
     row = {pid: j for j, pid in enumerate(ids)}
-    emb = l2_normalize(np.load(data_dir / "people" / "embeddings.npy").astype(np.float32))
+    human.update({pid: label for pid, label in manual_label.items() if pid in row})
+    emb = l2_normalize(vectors)
     enc = ClipTextEncoder(cfg["adl"]["clip"]["model"], cfg["adl"]["clip"]["pretrained"], store / "text_embeddings.npz")
     sig = np.stack([(emb @ enc.encode(c["descriptions"]).T).max(1) for c in classes], 1)
     sig = (sig - sig.mean(1, keepdims=True)) / (sig.std(1, keepdims=True) + 1e-9)   # so lớp với nhau trong cùng crop
@@ -232,8 +244,36 @@ def build(cfg: dict[str, Any], data_dir: Path, jsons_dir: Path, alpha: float = M
         t = teacher.get(im, {})
         cap_cls = {c for c in names if re.search(CAPTION_KW[c], t.get("caption", ""))}
         base[pid] = features(names, pid, vlm, sig[row[pid]], zone.get(pid), cap_cls, cap_p.get(pid, zero), roi.get(im, set()), log_prior)
-    return {"names": names, "human": {p: l for p, l in human.items() if p in base}, "vlm": vlm, "zone": zone, "base": base,
+        if pid in manual_label:
+            base[pid][:, 0] = 1.0 / len(names)   # box tự vẽ không có VLM: "không biết", khác với "VLM chọn lớp khác"
+    embed = embed_classifier(emb, row, {p: names.index(l) for p, l in human.items() if p in base}, len(names), float(acfg.get("embed_c", 1.0)))
+    base = {pid: np.concatenate([f, embed[pid][:, None]], 1) for pid, f in base.items()}
+    return {"names": names, "human": {p: l for p, l in human.items() if p in base}, "manual": set(manual_label), "vlm": vlm, "zone": zone, "base": base,
             "zones": sorted({z for z in zone.values() if z}), "back": back, "teacher": teacher, "hints": hints, "clauses": clauses, "cap_person": cap_p}
+
+
+def embed_classifier(emb: np.ndarray, row: dict[str, int], labels: dict[str, int], n_classes: int, c: float) -> dict[str, np.ndarray]:
+    """log P(lớp | crop) từ logistic regression trên embedding SigLIP của crop, học từ mọi nhãn người duyệt (cả box
+    tự vẽ: đo chéo trên box máy dò 0,487 -> 0,515 khi thêm đặc trưng này và học cả box tự vẽ; không học box tự vẽ 0,504).
+    Người có nhãn lấy dự đoán chéo theo ảnh (5 phần) để mô hình gộp không học trên giá trị đã thấy nhãn."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.model_selection import GroupKFold
+
+    def fit_predict(train: list[str], test: list[str]) -> np.ndarray:
+        out = np.full((len(test), n_classes), 1e-6)
+        if len({labels[p] for p in train}) < 2:
+            return np.log(np.full((len(test), n_classes), 1.0 / n_classes))
+        clf = LogisticRegression(max_iter=3000, C=c, class_weight="balanced").fit(emb[[row[p] for p in train]], [labels[p] for p in train])
+        out[:, clf.classes_] = clf.predict_proba(emb[[row[p] for p in test]])
+        return np.log(out)
+
+    known = sorted(labels)
+    result = dict(zip([p for p in row if p not in labels], fit_predict(known, [p for p in row if p not in labels]))) if known else {}
+    if len(known) >= 10:
+        for tr, te in GroupKFold(min(5, len({p.rsplit("_", 1)[0] for p in known}))).split(known, groups=[p.rsplit("_", 1)[0] for p in known]):
+            result.update(zip([known[i] for i in te], fit_predict([known[i] for i in tr], [known[i] for i in te])))
+    zero = np.log(np.full(n_classes, 1.0 / n_classes))
+    return {p: result.get(p, zero) for p in row}
 
 
 def _stack(ctx: dict[str, Any], pids: list[str], zt: np.ndarray, drop: tuple[str, ...] = ()) -> np.ndarray:
@@ -269,17 +309,19 @@ def _scores(ctx: dict[str, Any], model, zt: np.ndarray, pids: list[str], drop: t
     return s
 
 
-def cv_accuracy(ctx: dict[str, Any], drop: tuple[str, ...] = (), folds: int = 5) -> float:
-    """Độ chính xác chéo trên nhãn người duyệt, chia theo ảnh (người cùng ảnh không vừa học vừa thi)."""
+def cv_accuracy(ctx: dict[str, Any], drop: tuple[str, ...] = (), folds: int = 5, only: set[str] | None = None, train_on: set[str] | None = None) -> float:
+    """Độ chính xác chéo trên nhãn người duyệt, chia theo ảnh (người cùng ảnh không vừa học vừa thi).
+    ``only``: chỉ chấm trên các người này; ``train_on``: chỉ học từ các người này (để so có / không có box tự vẽ)."""
     from sklearn.model_selection import GroupKFold
 
     pids = sorted(ctx["human"])
     y = np.array([ctx["names"].index(ctx["human"][p]) for p in pids])
     pred = np.zeros(len(pids), int)
     for tr, te in GroupKFold(folds).split(pids, y, [p.rsplit("_", 1)[0] for p in pids]):
-        model, zt = _fit(ctx, [pids[i] for i in tr], drop)
+        model, zt = _fit(ctx, [pids[i] for i in tr if train_on is None or pids[i] in train_on], drop)
         pred[te] = _scores(ctx, model, zt, [pids[i] for i in te], drop).argmax(1)
-    return float((pred == y).mean())
+    keep = np.array([only is None or p in only for p in pids])
+    return float((pred[keep] == y[keep]).mean())
 
 
 def run_actions(cfg: dict[str, Any], data_dir: Path, jsons_dir: Path) -> dict[str, Any]:
@@ -291,8 +333,10 @@ def run_actions(cfg: dict[str, Any], data_dir: Path, jsons_dir: Path) -> dict[st
     if len(human) < int(acfg["min_human"]):
         return {"skipped": f"cần >= {acfg['min_human']} nhãn người duyệt, đang có {len(human)}"}
     train = sorted(human)
-    cv = cv_accuracy(ctx)
-    vlm_acc = float(np.mean([vlm.get(p) == human[p] for p in train]))
+    detector = {p for p in train if p not in ctx["manual"]}
+    cv = cv_accuracy(ctx, only=detector)                                  # chấm trên nhãn của box máy dò như trước
+    cv_without_manual = cv_accuracy(ctx, only=detector, train_on=detector) if ctx["manual"] & set(train) else cv
+    vlm_acc = float(np.mean([vlm.get(p) == human[p] for p in detector]))
     model, zt = _fit(ctx, train)
     pids = list(ctx["base"])
     S = _scores(ctx, model, zt, pids)
@@ -308,9 +352,11 @@ def run_actions(cfg: dict[str, Any], data_dir: Path, jsons_dir: Path) -> dict[st
     write_json(store / EXTRA_FILE, extra)
     write_json(store / HINT_FILE, ctx["hints"])
     coef = dict(zip(FEATURES, np.round(model.coef_[0], 2).tolist()))
-    log.info("actions: %d nhãn người duyệt (đo chéo %.3f, VLM %.3f), %d người; sẽ thay %d nhãn VLM (gap > %s); hệ số %s",
-             len(train), cv, vlm_acc, len(pred), changed, acfg["override_gap"], coef)
-    return {"train": len(train), "cv_acc": round(cv, 3), "vlm_acc": round(vlm_acc, 3), "people": len(pred),
+    log.info("actions: %d nhãn người duyệt (%d từ box tự vẽ); đo chéo trên box máy dò %.3f (không học box tự vẽ: %.3f, VLM %.3f), "
+             "%d người; sẽ thay %d nhãn VLM (gap > %s); hệ số %s",
+             len(train), len(train) - len(detector), cv, cv_without_manual, vlm_acc, len(pred), changed, acfg["override_gap"], coef)
+    return {"train": len(train), "train_manual": len(train) - len(detector), "cv_acc": round(cv, 3), "cv_acc_without_manual": round(cv_without_manual, 3),
+            "vlm_acc": round(vlm_acc, 3), "people": len(pred),
             "would_override": changed, "extra_box_candidates": len(extra), "coef": coef}
 
 
@@ -326,7 +372,8 @@ def extra_box_candidates(dataset: Path, teacher: dict[str, dict[str, Any]]) -> d
             if r["image_id"] not in teacher:
                 continue
             n = teacher[r["image_id"]]["persons"]
-            for p in sorted(r["people"], key=lambda p: p["score"])[:max(0, len(r["people"]) - n)]:
+            detected = [p for p in r["people"] if p.get("score") is not None]   # box tự vẽ do người vẽ: không phải ứng viên thừa
+            for p in sorted(detected, key=lambda p: p["score"])[:max(0, len(r["people"]) - n)]:
                 out[p["id"]] = {"score": p["score"], "ours": len(r["people"]), "teacher": n}
     return out
 

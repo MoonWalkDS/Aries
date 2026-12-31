@@ -136,7 +136,7 @@ async function api(req, res, url, user) {
   if (req.method === 'POST' && p === '/api/person/replace') { const b = await readBody(req); return send(res, 200, store.replacePerson(b.id, b.box)); }
   if (req.method === 'GET' && p === '/api/hotkeys') return send(res, 200, store.hotkeys());
   if (req.method === 'GET' && p === '/api/action/summary') return send(res, 200, store.actionSummary());
-  if (req.method === 'GET' && p === '/api/action/members') return send(res, 200, { items: store.actionMembers(q.has('suspect') ? { suspect: true } : q.has('recheck') ? { recheck: true } : q.has('conflict') ? { conflict: true } : q.has('teacher') ? { teacher: q.get('teacher') } : { label: q.get('label') || '' }) });
+  if (req.method === 'GET' && p === '/api/action/members') return send(res, 200, { items: store.actionMembers(q.has('suspect') ? { suspect: true } : q.has('unlabeled') ? { unlabeled: true } : q.has('recheck') ? { recheck: true } : q.has('conflict') ? { conflict: true } : q.has('teacher') ? { teacher: q.get('teacher') } : { label: q.get('label') || '' }) });
   if (req.method === 'GET' && p === '/api/identity/summary') return send(res, 200, { ...store.identitySummary(), names_all: store.identityNames() });
   if (req.method === 'GET' && p === '/api/identity/members') {
     const by = q.has('extra') ? { extra: true } : q.has('recheck') ? { recheck: true } : q.has('hard') ? { hard: true } : q.has('unknown') ? { unknown: true } : q.has('cluster') ? { cluster: q.get('cluster') } : { name: q.get('name') || '' };

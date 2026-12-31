@@ -16,6 +16,7 @@ from __future__ import annotations
 import csv
 import json
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -121,6 +122,7 @@ def build_index(records: list[dict], captions: dict, teacher: dict, models, out_
     for j in need_translation:
         scene_sentences[j]["en"] = translated[scene_sentences[j]["vi"]]
 
+    print(f"Tính vector cho {len(persons)} người và {len(scene_sentences)} câu cảnh, mất vài phút ...", flush=True)
     np.save(out_dir / "person_vectors.npy", models.encode_many([p["en"] for p in persons]))
     np.save(out_dir / "scene_sentence_vectors.npy", models.encode_many([s["en"] for s in scene_sentences]))
     (out_dir / "persons.json").write_text(json.dumps(persons, ensure_ascii=False), encoding="utf-8")
@@ -131,6 +133,8 @@ def build_index(records: list[dict], captions: dict, teacher: dict, models, out_
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")
+    print("Đang nạp model (khoảng 1–2 phút) ...", flush=True)
     build_index(*load_sources(), EmbeddingModels())
 
 

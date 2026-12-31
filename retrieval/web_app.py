@@ -7,6 +7,7 @@ Cấu hình DRES (.env) sửa được ngay trên trang; nút "Truy vấn lại"
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,7 +16,7 @@ from urllib.parse import parse_qs, urlparse
 
 import search_log
 from common import REPO_ROOT
-from query_parser import parse_query
+from ai_query_adapter import QueryParserError
 from search_engine import SearchEngine
 
 sys.path.insert(0, str(REPO_ROOT / "submission"))
@@ -27,7 +28,8 @@ import submit_task as dres  # noqa: E402  (đọc .env, dùng lại login/submit
 PORT = 8314
 IMAGES_DIR, THUMBNAILS_DIR = REPO_ROOT / "data" / "dataset" / "images", REPO_ROOT / "data" / "dataset" / "thumbs"
 PAGE = Path(__file__).with_name("index.html")
-STATIC = {"/settings.js": PAGE.with_name("settings.js"), "/app.js": PAGE.with_name("app.js")}  # tên cố định, không ghép đường dẫn từ URL
+STATIC = {"/settings.js": PAGE.with_name("settings.js"), "/app.js": PAGE.with_name("app.js"),
+          "/trash.js": PAGE.with_name("trash.js"), "/timeline.js": PAGE.with_name("timeline.js")}  # tên cố định, không ghép đường dẫn từ URL
 SEARCH: SearchEngine
 STATE: dict = {}
 ENV_FILE = REPO_ROOT / ".env"
@@ -97,11 +99,10 @@ def task_type() -> dict:
         return {}
 
 
-def neighbors(image_id: str, span: int = 6) -> list[str]:
+def hour_frames(image_id: str) -> list[str]:
+    """Mọi ảnh cùng giờ với image_id, theo thứ tự thời gian (timeline trên web)."""
     hour = image_id.split("_")[0]
-    same = sorted((i for i in SEARCH.image_ids if i.startswith(hour + "_")), key=lambda i: int(i.split("_")[1]))
-    k = same.index(image_id)
-    return same[max(0, k - span): k + span + 1]
+    return sorted((i for i in SEARCH.image_ids if i.startswith(hour + "_")), key=lambda i: int(i.split("_")[1]))
 
 
 def summary(image_id: str) -> dict:
@@ -181,7 +182,12 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in STATIC:
             return self._send(STATIC[url.path].read_bytes(), "text/javascript; charset=utf-8")
         if url.path == "/api/search":
-            return self._json(run_search(q.get("q", ""), _top(q.get("top"))))
+            if SEARCH.parser_mode == "openai":
+                return self._json({"error": "Tìm ảnh qua OpenAI cần POST với JSON."}, 405)
+            try:
+                return self._json(run_search(q.get("q", ""), _top(q.get("top"))))
+            except QueryParserError as exc:
+                return self._json({"error": str(exc)}, 503)
         if url.path == "/api/names":
             return self._json(sorted(SEARCH.known_names))
         if url.path == "/api/task":
@@ -195,8 +201,9 @@ class Handler(BaseHTTPRequestHandler):
             folder = THUMBNAILS_DIR if q.get("thumb") and (THUMBNAILS_DIR / f"{q['id']}.jpg").exists() else IMAGES_DIR
             return self._send((folder / f"{q['id']}.jpg").read_bytes(), "image/jpeg")
         if url.path == "/api/detail" and q.get("id") in SEARCH.records:
-            span = int(q["span"]) if q.get("span", "").isdigit() else 6
-            return self._json({**summary(q["id"]), "neighbors": neighbors(q["id"], min(max(span, 1), 20))})
+            return self._json(summary(q["id"]))
+        if url.path == "/api/frames" and q.get("id") in SEARCH.records:
+            return self._json(hour_frames(q["id"]))
         self._json({"error": "not found"}, 404)
 
     def do_POST(self) -> None:
@@ -208,10 +215,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "cần Content-Type: application/json"}, 415)
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         if path == "/api/parse":    # nút "Tách đề": chỉ tách, chưa tìm
-            return self._json({"parsed": parse_query(str(body.get("q", "")), SEARCH.known_names)})
+            try:
+                return self._json({"parsed": SEARCH.parse_query(str(body.get("q", "")))})
+            except QueryParserError as exc:
+                return self._json({"error": str(exc)}, 503)
         if path == "/api/search":   # có `parsed` = bản tách đề sửa tay trên web
             try:
                 return self._json(run_search(str(body.get("q", "")), _top(body.get("top")), body.get("parsed")))
+            except QueryParserError as exc:
+                return self._json({"error": str(exc)}, 503)
             except ValueError as exc:
                 return self._json({"error": f"Bản sửa không hợp lệ: {exc}"}, 400)
         try:
@@ -229,11 +241,34 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print("Đang nạp model (khoảng 1–2 phút)...")
-    SEARCH = SearchEngine()
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    print(f"Sẵn sàng: http://127.0.0.1:{PORT}  (Ctrl+C để tắt)")
-    if "--no-browser" not in sys.argv:
-        import webbrowser
-        webbrowser.open(f"http://127.0.0.1:{PORT}")
-    server.serve_forever()
+    sys.stdout.reconfigure(encoding="utf-8")
+    from ai_parser.query_pipeline import LlamaServerParser
+
+    selected_parser = os.environ.get("ARIES_QUERY_PARSER")
+    llama = LlamaServerParser() if selected_parser == "slm" else None
+    try:
+        if llama is not None and not llama.is_up():
+            print("Đang khởi động Qwen 4B local (tối đa 2 phút)...")
+            try:
+                llama.start()
+            except (OSError, RuntimeError) as exc:
+                raise SystemExit(f"Không khởi động được Qwen 4B. {exc}") from None
+        print("Đang nạp model xếp hạng ảnh (khoảng 1–2 phút)...")
+        try:
+            SEARCH = SearchEngine(
+                parser_mode=selected_parser or "slm",
+                query_rewrite=os.environ.get("ARIES_OPENAI_QUERY_REWRITE") == "1",
+            )
+        except QueryParserError as exc:
+            raise SystemExit(str(exc)) from None
+        with ThreadingHTTPServer(("127.0.0.1", PORT), Handler) as server:
+            print(f"Sẵn sàng: http://127.0.0.1:{PORT}  (Ctrl+C để tắt)")
+            if "--no-browser" not in sys.argv:
+                import webbrowser
+                webbrowser.open(f"http://127.0.0.1:{PORT}")
+            server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if llama is not None:
+            llama.stop()

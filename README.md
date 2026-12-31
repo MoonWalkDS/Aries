@@ -9,9 +9,7 @@
 | Nguyễn Bảo Long | 24521002 |
 | Nguyễn Minh Quốc | 25521539 |
 
-> **Mã nguồn để chạy và chấm nằm ở nhánh [`v4`](https://github.com/MoonWalkDS/Aries/tree/v4), không phải nhánh `main`.** Nhánh `main` giữ bản nền cũ, thiếu lệnh truy vấn và
-> đánh giá. Hướng dẫn dưới đây dành cho `v4`; lệnh tải mã nguồn ở mục [Cài đặt](#cài-đặt) đã chọn đúng nhánh. Lỡ clone `main` thì chạy
-> `git switch v4` trong thư mục `Aries` trước khi làm tiếp.
+> Nhánh `main` có cùng mã nguồn với [`v4`](https://github.com/MoonWalkDS/Aries/tree/v4), bản mới nhất. Muốn chạy phiên bản khác thì mở nhánh tương ứng dưới đây.
 
 | Phiên bản | Nội dung |
 |---|---|

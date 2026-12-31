@@ -1,5 +1,6 @@
 // Gán nhanh hành động, một người một lần. Hàng đợi:
 //   Duyệt: <hành động>: người máy gán hành động đó (chưa ai duyệt). A = đúng, X = sai (vào "Cần gán lại").
+//   Chưa có nhãn: người chưa có nhãn nào (kể cả box tự vẽ chưa gán); A = nhận gợi ý của mô hình, phím số = chọn lớp.
 //   Cần gán lại: người đã bị bác một nhãn máy, chưa có nhãn người duyệt.  Lệch vùng: nhãn máy mâu thuẫn với vùng đứng.
 //   Thầy tả: <hành động>: câu mô tả của thầy tả người này làm hành động đó; A = nhận, X = sai.
 //   Nghi sai: `enrich actions` (gộp VLM, SigLIP, vùng, câu mô tả của thầy) chọn lớp khác nhãn máy; A = nhận đề xuất, X = bác nhãn máy.
@@ -21,7 +22,7 @@ function renderKeys(x) {
   };
   $('keys').replaceChildren(
     row('A', x?.label ? `Đúng: ${vi(x.label)}` : 'Đúng (chưa có nhãn)', 'ok', accept),
-    row('X', MODE === 'recheck' ? 'Bỏ qua' : 'Sai: để gán lại sau', 'danger', reject),
+    row('X', MODE === 'recheck' || MODE === 'unlabeled' ? 'Bỏ qua' : 'Sai: để gán lại sau', 'danger', reject),
     ...KEYS.map(([k, l]) => row(k.toUpperCase(), vi(l), l === x?.label ? 'guess' : '', () => setLabel(l, k.toUpperCase()))),
     row('Del', 'Xoá box (không phải người)', 'danger', delBox),
     row('␣', 'Bỏ qua (Space / →)', '', () => go(1)),
@@ -51,6 +52,7 @@ function renderCard(x) {
   };
   const parts = [];
   if (MODE === 'suspect') parts.push(box('from', 'Máy đang gán', vi(x.machine) || '—'), el('span', 'a-arrow', '→'), box('to', 'Đề xuất', vi(x.label), '<kbd>A</kbd> nhận · <kbd>X</kbd> bác nhãn máy'));
+  else if (MODE === 'unlabeled') parts.push(box(x.label ? 'to' : 'none', x.label ? 'Chưa có nhãn · mô hình gợi ý' : 'Chưa có nhãn', x.label ? vi(x.label) : 'Chọn bằng phím số', x.label ? '<kbd>A</kbd> nhận gợi ý · phím số để chọn lớp khác' : ''));
   else if (MODE.startsWith('teacher:')) parts.push(box('to', 'Thầy tả: có phải', vi(x.label), '<kbd>A</kbd> đúng · <kbd>X</kbd> sai'));
   else if (x.label) parts.push(box('to', 'Có phải', vi(x.label), MODE === 'recheck' ? '<kbd>A</kbd> đúng · phím số để gán khác' : '<kbd>A</kbd> đúng · <kbd>X</kbd> sai'));
   else parts.push(box('none', 'Chưa có nhãn', 'Chọn bằng phím số'));
@@ -68,8 +70,8 @@ function setCounts(sum) {
     const l = o.value.slice(6);
     const t = o.value.startsWith('teacher:') ? o.value.slice(8) : null;
     if (t) { const n = sum.teacher[t] || 0; o.textContent = `Thầy tả: ${vi(t)} (${n})`; if (o.value === MODE) LEFT = n; continue; }
-    const n = o.value === 'suspect' ? sum.suspect : o.value === 'recheck' ? sum.recheck : o.value === 'conflict' ? sum.conflict : sum.pending[l] || 0;
-    o.textContent = o.value === 'suspect' ? `Nghi sai: máy gộp đề xuất khác (${n})` : o.value === 'recheck' ? `Cần gán lại (${n})` : o.value === 'conflict' ? `Lệch vùng (${n})` : `Duyệt: ${vi(l)} (${n}) · đã duyệt ${sum.human[l] || 0}`;
+    const n = o.value === 'suspect' ? sum.suspect : o.value === 'unlabeled' ? sum.unlabeled : o.value === 'recheck' ? sum.recheck : o.value === 'conflict' ? sum.conflict : sum.pending[l] || 0;
+    o.textContent = o.value === 'suspect' ? `Nghi sai: máy gộp đề xuất khác (${n})` : o.value === 'unlabeled' ? `Chưa có nhãn (${n})` : o.value === 'recheck' ? `Cần gán lại (${n})` : o.value === 'conflict' ? `Lệch vùng (${n})` : `Duyệt: ${vi(l)} (${n}) · đã duyệt ${sum.human[l] || 0}`;
     if (o.value === MODE) LEFT = n;
   }
   showCount();
@@ -100,7 +102,7 @@ function accept() {
 const delBox = () => send({ delete: true }, 'Del', 'Đã xoá box. Z để hoàn tác.', { kind: 'bad', text: 'đã xoá box' });
 function reject() {
   const x = QUEUE[I];
-  if (MODE === 'recheck' || !x?.label) return go(1);
+  if (MODE === 'recheck' || MODE === 'unlabeled' || !x?.label) return go(1);   // chưa có nhãn: X = bỏ qua
   send({ action: 'reject', label: MODE === 'suspect' ? x.machine : x.label, only: MODE.startsWith('teacher:') }, 'X', 'Sai: đã đưa vào "Cần gán lại".', { kind: 'bad', text: `${vi(MODE === 'suspect' ? x.machine : x.label)} (vào "Cần gán lại")` });
 }
 async function undo() {
@@ -122,11 +124,12 @@ async function load() {
     for (const t of ts.reverse()) $('mode').prepend(new Option(t, `teacher:${t}`));
     $('mode').prepend(new Option('suspect', 'suspect'));
     $('mode').value = 'suspect';
+    $('mode').prepend(new Option('unlabeled', 'unlabeled'));
     $('mode').append(new Option('recheck', 'recheck'), new Option('conflict', 'conflict'));
   }
   MODE = $('mode').value;
   setCounts(sum);
-  const q = MODE.startsWith('teacher:') ? `teacher=${encodeURIComponent(MODE.slice(8))}` : MODE === 'suspect' ? 'suspect=1' : MODE === 'recheck' ? 'recheck=1' : MODE === 'conflict' ? 'conflict=1' : `label=${encodeURIComponent(MODE.slice(6))}`;
+  const q = MODE.startsWith('teacher:') ? `teacher=${encodeURIComponent(MODE.slice(8))}` : MODE === 'suspect' ? 'suspect=1' : MODE === 'unlabeled' ? 'unlabeled=1' : MODE === 'recheck' ? 'recheck=1' : MODE === 'conflict' ? 'conflict=1' : `label=${encodeURIComponent(MODE.slice(6))}`;
   const items = (await api(`/api/action/members?${q}`)).items;
   const big = $('bigOnly').checked;
   QUEUE = items.filter((x) => x.box && (!big || (x.h ?? 0) >= 160));

@@ -15,6 +15,7 @@ Dùng --force để làm lại một bước từ đầu.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -149,6 +150,16 @@ def stage_enrich(ctx: Context) -> None:
 
         result = run_actions(ctx.cfg, data_dir, ctx.jsons_dir)
     else:
+        if ctx.cfg["enrich"]["actions"].get("on_merge"):
+            # học lại mô hình hành động từ nhãn người duyệt mới nhất trước khi gộp, trong tiến trình riêng: nạp model
+            # SigLIP chữ (bước này) rồi SigLIP ảnh (box tự vẽ mới) trong cùng tiến trình làm Windows sập (access
+            # violation, 28/11). Lỗi thì vẫn gộp với dự đoán hành động cũ.
+            import subprocess
+
+            args = [sys.executable, "-X", "utf8", __file__, *[a if a != "merge" else "actions" for a in ctx.argv]]
+            done = subprocess.run(args, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+            if done.returncode:
+                ctx.log.warning("enrich actions lỗi (mã %s), gộp với dự đoán hành động cũ", done.returncode)
         result = enrich.run_merge(ctx.cfg, data_dir, ctx.jsons_dir, ctx.images_dir)
     ctx.log.info("enrich %s: %s", ctx.args.action, result)
 
@@ -248,6 +259,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     if not hasattr(args, "profile"):
         args.profile = None
     ctx = Context(args, args.stage)
+    ctx.argv = list(argv) if argv is not None else sys.argv[1:]   # để chạy lại một bước khác trong tiến trình riêng
     try:
         STAGES[args.stage][0](ctx)
     except KeyboardInterrupt:

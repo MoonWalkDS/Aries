@@ -129,6 +129,12 @@ có sẵn trong `exports/embeddings/`, không thêm model:
 - **Dịch caption offline:** dùng greedy và cache `exports/text_index/translations.jsonl`.
 - **Kết quả với đề đủ câu:** R@1 3/7, R@10 4/7, R@50 5/7. Với đề 1 câu, engine cũ vẫn tốt hơn (R@10 4/7 so với 1/7).
 
+### Cấu hình mặc định của v1
+
+`v1` dùng parser theo luật, BM25 tiếng Việt và tiếng Anh, embedding văn bản SigLIP2, embedding ảnh toàn khung và vùng có người ở lớp 1, cùng embedding crop từng người ở lớp 2. Trọng số ảnh ở lớp 1 là `2.0`, crop người là `3.0`, và điểm ghép người ở lớp 2 là `4.5`. Trọng số số người là `3.0` khi đề nêu số người chính xác và `0.5` khi chỉ nêu số tối thiểu.
+
+Trên bộ 120 câu gốc, chấm theo đúng ID ảnh, cấu hình này đạt Recall@20 **78/120** với index 5.000 ảnh có mô tả cảnh mở rộng. Cùng cấu hình đạt **76/120** với index phát hành trên Hugging Face tại revision `6819d1a4e3659657a914182812eed36a4fd23773`.
+
 ## 9. Sửa lỗi 2026-11-21: đề nêu rõ số người
 
 Đề "Ảnh bếp có 0 người, …" trả về ảnh có người, vì hai lỗi:

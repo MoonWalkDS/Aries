@@ -419,7 +419,7 @@ Tất cả nằm trong `tools/`.
 |---|---|
 | `setup.bat` | Tạo `.venv`, cài thư viện (torch CUDA nếu có GPU NVIDIA), cài viewer, tạo `.env` từ `.env.example` |
 | `download_data.bat` | Tải `data/` từ HF. Không tham số thì hỏi; hoặc `--images download`, `--images skip`, `--images D:\anh` |
-| `run_app.bat` | Web truy vấn + nộp DRES. Cần có `metadata/metadata.json` và Qwen 4B. Lần đầu tự quét ảnh để tạo chỉ mục người. `--no-browser` để không mở trình duyệt |
+| `run_app.bat` | Web truy vấn + nộp DRES. Cần có `metadata/metadata.json`. Thiếu Qwen 4B hoặc llama.cpp thì tự tách đề theo luật. Lần đầu tự quét ảnh để tạo chỉ mục người. `--no-browser` để không mở trình duyệt |
 | `run_viewer.bat` | Viewer duyệt và sửa nhãn ở http://127.0.0.1:5173 (xem `labeling/label_viewer/README.md`) |
 | `build_index.bat` | Dựng lại `metadata.json` và chỉ mục của engine cũ sau khi caption hoặc nhãn đổi |
 | `run_tests.bat` | Chạy toàn bộ test (pytest + viewer) |

@@ -21,9 +21,13 @@ if not exist "metadata\metadata.json" (
   echo Chưa có metadata. Chạy tools\build_index.bat trước.
   exit /b 1
 )
-if not exist "models\Qwen-4B\Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf" (
-  echo Chưa có model Qwen 4B trong models\Qwen-4B\. Tải theo bước 4, phần Cài đặt trong README.
-  exit /b 1
+set "NO_QWEN="
+if not exist "models\Qwen-4B\Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf" set "NO_QWEN=1"
+if not exist "llama.cpp\llama-server.exe" set "NO_QWEN=1"
+if defined NO_QWEN (
+  echo Không thấy Qwen 4B hoặc llama.cpp: web vẫn chạy, nhưng tách đề theo luật và kết quả kém hơn.
+  echo Muốn dùng Qwen thì tải theo bước 4, phần Cài đặt trong README.
+  echo.
 )
 set "FIRST_RUN="
 if not exist "data\cache\final_retrieval\det_boxes_crowdfix100_yolo26x.json" set "FIRST_RUN=1"

@@ -8,7 +8,7 @@
     "start": "node server.js",
     "adduser": "node auth.js adduser",
     "deluser": "node auth.js deluser",
-    "test": "node --test test/*.test.js"
+    "test": "node --test"
   },
   "engines": { "node": ">=18" },
   "dependencies": {

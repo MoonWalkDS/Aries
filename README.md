@@ -1,6 +1,12 @@
-# Aries – Tìm ảnh Castle5000 bằng tiếng Việt
+<h1 align="center">Aries v2</h1>
 
-Đồ án môn DS314, lớp DS314.R11, nhóm **Aries**.
+<div align="center">
+
+**Tìm ảnh bếp bằng tiếng Việt, ghép từng người**
+
+Đồ án môn DS314 · Lớp DS314.R11 · Nhóm Aries
+
+[v1](https://github.com/MoonWalkDS/Aries/tree/v1) · **v2** · [v3](https://github.com/MoonWalkDS/Aries/tree/v3)
 
 | Thành viên | MSSV |
 |---|---|
@@ -9,23 +15,87 @@
 | Nguyễn Bảo Long | 24521002 |
 | Nguyễn Minh Quốc | 25521539 |
 
-**Bài toán:** cho một câu mô tả tiếng Việt, tìm đúng ảnh trong 5.000 ảnh camera bếp của bộ Castle5000, rồi nộp đáp án lên
-hệ thống thi DRES.
+</div>
 
-**Chức năng chính:**
+**Bài toán:** cho một câu mô tả tiếng Việt, tìm đúng ảnh trong 5.000 ảnh camera bếp của bộ Castle5000, rồi nộp đáp án lên hệ thống thi DRES.
 
-- Tách đề thành số người và từng người bằng Qwen 4B; sửa được ngay trên trang.
-- Xếp hạng: phát hiện người bằng YOLO26x, ghép người trong đề với người trong ảnh bằng SigLIP2, cộng điểm BM25.
-- Ẩn ảnh đã xem và khôi phục lại; ảnh đã ẩn không hiện lại ở truy vấn sau của cùng đề.
-- Xem từng frame trên dòng thời gian của cả giờ.
-- Kéo đề và nộp bài lên DRES.
+## Mục lục
 
-**Phiên bản:** mỗi phiên bản nằm trên một nhánh. `v1` tách đề theo luật; `v2` (bản này) dùng Qwen 4B, YOLO26x và ghép người bằng
-Hungarian; `v3` dùng lại bộ xếp hạng của `v1` và thêm tách đề bằng Qwen 4B hoặc OpenAI.
-Cả ba phiên bản dùng chung giao diện web.
+- **Tìm hiểu:** [Phiên bản này](#phiên-bản-này) · [Kiến trúc](#kiến-trúc)
+- **Chạy thử:** [Yêu cầu](#yêu-cầu) · [Cài đặt](#cài-đặt) · [Mở ứng dụng và thi](#mở-ứng-dụng-và-thi) · [Lỗi thường gặp](#lỗi-thường-gặp)
+- **Bốn lệnh chính:** [Tạo index](#1-tạo-index) · [Truy vấn](#2-truy-vấn) · [Đánh giá](#3-đánh-giá) · [Demo](#4-demo)
+- **Tra cứu:** [Cấu trúc](#cấu-trúc) · [Các file .bat](#các-file-bat) · [Nhật ký buổi thi](#nhật-ký-buổi-thi) · [Pipeline gán nhãn](#chạy-lại-pipeline-gán-nhãn-từ-ảnh-gốc)
 
-**Thứ tự đọc:** [Cài đặt](#cài-đặt) → [Mở ứng dụng và thi](#mở-ứng-dụng-và-thi) → [Bốn lệnh chính](#bốn-lệnh-chính) (index, truy vấn, đánh giá, demo) →
-[Lỗi thường gặp](#lỗi-thường-gặp).
+## Phiên bản này
+
+`v2` đổi hướng so với `v1`: xem đề là danh sách người, rồi tìm ảnh có những người khớp nhất.
+
+- **Tách đề bằng Qwen 4B** chạy trên máy, trả về mô tả từng người và khoảng số người.
+- **Tìm người bằng YOLO26x,** gộp thêm khung người có sẵn trong nhãn.
+- **Ghép một-một bằng thuật toán Hungarian** giữa người trong đề và người trong ảnh. SigLIP2 so trực tiếp chữ tiếng Việt với ảnh, không qua bước dịch.
+- **Hạn chế:** cần GPU và khoảng 7 GB model. Đề về bếp trống khó tìm vì không có người để ghép. Chi tiết cảnh chỉ góp điểm qua BM25.
+
+Cả ba bản dùng chung một giao diện web: sửa phần tách đề tại chỗ, ẩn và khôi phục ảnh đã xem, xem từng ảnh theo dòng thời gian của cả giờ,
+kéo đề và nộp bài lên DRES.
+
+### So với các bản khác
+
+<div align="center">
+
+| | v1 | v2 | v3 |
+|---|---|---|---|
+| Tách đề | Luật | Qwen 4B | Luật, Qwen 4B hoặc OpenAI |
+| Tìm người trong ảnh | Nhãn có sẵn | YOLO26x và nhãn có sẵn | Nhãn có sẵn |
+| Xếp hạng | Ba lớp | Hungarian + BM25 | Ba lớp, như `v1` |
+| GPU | Không bắt buộc | Cần | Không bắt buộc |
+
+</div>
+
+Kết quả trên 120 câu, mỗi câu có đúng một ảnh đúng:
+
+<div align="center">
+
+| Bản | Hit@1 | Hit@5 | Hit@10 | Hit@20 | MRR@20 |
+|---|---:|---:|---:|---:|---:|
+| v1, và v3 tách theo luật | .2417 | .4083 | **.5167** | **.6333** (76/120) | .3268 |
+| v2 | .2000 | .4333 | .5000 | .6083 (73/120) | .3102 |
+| v3 tách bằng GPT-6 | **.2667** | **.4417** | .5083 | .5917 (71/120) | **.3424** |
+
+</div>
+
+Với 120 câu, các mức chênh này chỉ ứng với vài câu nên chưa đủ để kết luận bản nào tốt hơn hẳn. GPT-6 được dùng qua giao diện ChatGPT,
+không phải chế độ OpenAI có sẵn trong app.
+
+## Kiến trúc
+
+<p align="center">
+  <img src="docs/figures/arch-v2.png" alt="Sơ đồ kiến trúc v2: Lọc theo số người, rồi cộng ba thành phần điểm: ghép người, BM25, thưởng số người." width="820">
+</p>
+
+<p align="center"><em>Lọc theo số người, rồi cộng ba thành phần điểm: ghép người, BM25, thưởng số người.<br>Ô xám là mô hình học máy. Phần trên (Online) chạy khi có truy vấn, phần dưới (Offline) chuẩn bị một lần.</em></p>
+
+<div align="center">
+
+| Bước | Cách làm | Code |
+|---|---|---|
+| 1. Tách đề | Qwen 4B trả về JSON, có lưu cache. Qwen lỗi thì dùng luật | `llm_query_parser.py` |
+| 2. Lọc | Giữ ảnh có số người trong khoảng của đề, cho lệch 1. Trên trang lọc thêm được theo giờ và tên | `final_search.py` |
+| 3. Tìm người | YOLO26x, thêm khung từ nhãn nếu trùng dưới 50% (IoU) với khung đã có | `final_pipeline.py` |
+| 4. Ghép người | So từng mô tả với từng người bằng SigLIP2, ghép một-một bằng Hungarian | `final_pipeline.py` |
+| 5. Chấm điểm | Cộng ba thành phần dưới đây | `final_search.py`, `bm25_full.py` |
+
+</div>
+
+```text
+điểm = điểm ghép người trung bình
+     + 0,10 × BM25
+     + 0,01 / (1 + chênh lệch giữa số người trong ảnh và số người tối thiểu của đề)
+```
+
+- **Trừ điểm ảnh đông người:** ảnh nhiều người dễ có một người tình cờ khớp. Mức trừ là phần điểm cao hơn mà may rủi mang lại, ước lượng từ
+  độ khớp trên toàn bộ ảnh.
+- **BM25** tìm trên mô tả người, vật thể, caption và mô tả của thầy.
+- Các tham số nằm trong `.env` (`FINAL_*`). Trong form tách đề, **Giới tính** và **+ cảnh** chưa ảnh hưởng tới kết quả của `v2`.
 
 ## Yêu cầu
 
@@ -279,8 +349,7 @@ tương đương, bớt khoảng 1,6 GB bộ nhớ GPU. Sau đó chạy:
 Kết quả được chấm theo đúng ID ảnh, mỗi câu một đáp án. Trên máy đo, lần đầu mất khoảng 25 phút (trung vị khoảng 12 giây mỗi câu), phần lớn
 là thời gian Qwen tách đề. Qwen đã tách câu nào thì lưu cache câu đó, nên lần chạy sau chỉ khoảng 1 phút.
 
-Kết quả từng câu của `v1`, `v2` và `v3` nằm trong [`ket-qua-3-phien-ban/`](ket-qua-3-phien-ban/). Ở đó `v3` tách đề bằng GPT-6 nên
-điểm khác với `v3` tách đề theo luật (Hit@20 .5917 so với .6333; MRR@20 .3424 so với .3268).
+So sánh ba bản: xem [Phiên bản này](#phiên-bản-này). `retrieval\evaluate.py` thử nhanh cách BTC thêm dần gợi ý trên 7 đề trong `retrieval/dev_queries.json`.
 
 ### 4. Demo
 
@@ -308,7 +377,6 @@ Kết quả từng câu của `v1`, `v2` và `v3` nằm trong [`ket-qua-3-phien-
 ## Cấu trúc
 
 ```
-ket-qua-3-phien-ban/     kết quả chạy 120 câu của v1, v2, v3 (v3 tách đề bằng GPT-6), kèm log từng câu
 notebooks/               mã nguồn 11 notebook đã chạy trên Kaggle, xem notebooks/README.md
 labeling/                HỆ THỐNG GÁN NHÃN: sinh dữ liệu cho truy vấn
   config.yaml              đường dẫn, ngưỡng, model (đường dẫn tính từ labeling/; dữ liệu ở ../data)
@@ -343,7 +411,9 @@ docs/                    thiết kế
 requirements.txt         thư viện máy local (setup.bat cài)
 ```
 
-## Các file `.bat` (trong `tools/`)
+## Các file `.bat`
+
+Tất cả nằm trong `tools/`.
 
 | File | Việc |
 |---|---|
@@ -361,31 +431,24 @@ hoặc bị huỷ, lý do nằm ngay phía trên. Nhấn phím bất kỳ để 
 Mỗi file tự chuyển về gốc repo rồi gọi một lệnh Python/Node, nên cũng chạy tay được, ví dụ
 `.venv\Scripts\python.exe retrieval\web_app.py`.
 
-## Cách xử lý truy vấn
+## Nhật ký buổi thi
 
-Code: `retrieval/final_search.py` và `retrieval/final_pipeline.py`. Tham số nằm trong `.env` (`FINAL_*`).
-
-1. **Tách đề** bằng Qwen 4B thành danh sách mô tả từng người và khoảng số người. Kết quả được lưu cache. Qwen lỗi thì dùng luật.
-2. **Lọc số người:** giữ ảnh có số người trong khoảng của đề, cho lệch 1 người. Form trên web lọc thêm được theo giờ và tên bắt buộc.
-3. **Ghép người:** so từng mô tả với từng người do YOLO26x và nhãn tìm được bằng SigLIP2, rồi ghép một-một bằng thuật toán
-   Hungarian. Ảnh đông người bị trừ điểm để không được lợi vì có nhiều lựa chọn.
-4. **Điểm cuối** = điểm ghép người + 0,10 × BM25 + thưởng nhỏ khi số người gần với đề.
-
-Trong form tách đề, **Giới tính** và **+ cảnh** chưa ảnh hưởng tới kết quả của `v2`.
-
-`retrieval\evaluate.py` thử nhanh cách BTC thêm dần gợi ý trên 7 đề trong `retrieval/dev_queries.json`.
-
-Nhật ký buổi thi: `web_app.py` ghi mỗi lần tìm (câu truy vấn, bản sửa tay, danh sách id kết quả) và mỗi lần nộp
+`web_app.py` ghi mỗi lần tìm (câu truy vấn, bản sửa tay, danh sách id kết quả) và mỗi lần nộp
 vào `data/runtime/search_logs/searches.jsonl`, kèm task DRES đang chạy và tên hệ thống (branch + commit; đặt
 `SEARCH_SYSTEM=...` để đổi tên). Sau buổi thi, khi có đáp án (CSV `task,image_ids` theo taskId hoặc taskTemplateId,
 hoặc JSON `{task: [id, ...]}`):
 
-    .venv\Scripts\python.exe retrieval\rank_report.py --truth dap_an.csv
+```powershell
+.venv\Scripts\python.exe retrieval\rank_report.py --truth dap_an.csv
+```
 
 In bảng Recall@K (số chính: cửa sổ ±3 khung cùng giờ) và ghi `searches.csv`, `tasks.csv`, `summary.md` vào
 `data/runtime/search_logs/report/`.
 
 ## Chạy lại pipeline gán nhãn từ ảnh gốc
+
+<details>
+<summary>Mười bước, chỉ cần khi có ảnh mới hoặc muốn làm lại nhãn</summary>
 
 Chỉ cần khi có ảnh mới hoặc muốn làm lại nhãn. Các bước GPU nặng chạy trên Kaggle/Colab; máy 6 GB không đủ cho VLM.
 Mọi lệnh chạy ở gốc repo bằng `.venv\Scripts\python.exe`.
@@ -404,6 +467,8 @@ Mọi lệnh chạy ở gốc repo bằng `.venv\Scripts\python.exe`.
 | 10. Chia sẻ dữ liệu | `tools\upload_data.bat` | local |
 
 Chi tiết từng stage: `python labeling\pipeline\main.py --help` và docstring đầu mỗi module trong `labeling/pipeline/modules/`.
+
+</details>
 
 ## Ghi chú
 

@@ -264,6 +264,7 @@ $env:ARIES_QUERY_PARSER = "rule"; .venv\Scripts\python.exe retrieval\web_app.py
 ## Cấu trúc
 
 ```
+notebooks/               mã nguồn 11 notebook đã chạy trên Kaggle, xem notebooks/README.md
 labeling/                HỆ THỐNG GÁN NHÃN: sinh dữ liệu cho truy vấn
   config.yaml              đường dẫn, ngưỡng, model (đường dẫn tính từ labeling/; dữ liệu ở ../data)
   pipeline/                main.py (stage adl, enrich, pipeline, bundle), modules/, notebooks/ cho Kaggle/Colab

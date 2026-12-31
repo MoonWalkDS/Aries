@@ -1,6 +1,12 @@
-# Aries – Tìm ảnh Castle5000 bằng tiếng Việt
+<h1 align="center">Aries</h1>
 
-Đồ án môn DS314, lớp DS314.R11, nhóm **Aries**.
+<div align="center">
+
+**Tìm ảnh bếp bằng tiếng Việt**
+
+Đồ án môn DS314 · Lớp DS314.R11 · Nhóm Aries
+
+[v1](https://github.com/MoonWalkDS/Aries/tree/v1) · [v2](https://github.com/MoonWalkDS/Aries/tree/v2) · **v3**
 
 | Thành viên | MSSV |
 |---|---|
@@ -9,29 +15,102 @@
 | Nguyễn Bảo Long | 24521002 |
 | Nguyễn Minh Quốc | 25521539 |
 
-> Nhánh `main` có cùng mã nguồn với [`v3`](https://github.com/MoonWalkDS/Aries/tree/v3), bản mới nhất. Muốn chạy phiên bản khác thì mở nhánh tương ứng dưới đây.
+</div>
 
-| Phiên bản | Nội dung |
-|---|---|
-| [`v1`](https://github.com/MoonWalkDS/Aries/tree/v1) | Tách đề theo luật, xếp hạng ba lớp |
-| [`v2`](https://github.com/MoonWalkDS/Aries/tree/v2) | Tách đề bằng Qwen 4B, YOLO26x, ghép người bằng Hungarian |
-| [`v3`](https://github.com/MoonWalkDS/Aries/tree/v3) | **Bản mới nhất:** bộ xếp hạng của `v1`, thêm tách đề bằng Qwen 4B hoặc OpenAI |
+> Nhánh `main` có cùng mã nguồn với [`v3`](https://github.com/MoonWalkDS/Aries/tree/v3), bản mới nhất. Mỗi nhánh có README riêng mô tả kiến trúc và cách chạy của bản đó.
 
-Cả ba phiên bản dùng chung giao diện web. Mỗi nhánh có README hướng dẫn riêng.
+**Bài toán:** cho một câu mô tả tiếng Việt, tìm đúng ảnh trong 5.000 ảnh camera bếp của bộ Castle5000, rồi nộp đáp án lên hệ thống thi DRES.
 
-**Bài toán:** cho một câu mô tả tiếng Việt, tìm đúng ảnh trong 5.000 ảnh camera bếp của bộ Castle5000, rồi nộp đáp án lên
-hệ thống thi DRES.
+## Mục lục
 
-**Chức năng chính:**
+- **Tìm hiểu:** [Phiên bản này](#phiên-bản-này) · [Kiến trúc](#kiến-trúc)
+- **Chạy thử:** [Yêu cầu](#yêu-cầu) · [Cài đặt](#cài-đặt) · [Mở ứng dụng và thi](#mở-ứng-dụng-và-thi) · [Lỗi thường gặp](#lỗi-thường-gặp)
+- **Bốn lệnh chính:** [Tạo index](#1-tạo-index) · [Truy vấn](#2-truy-vấn) · [Đánh giá](#3-đánh-giá) · [Demo](#4-demo)
+- **Tra cứu:** [Chọn cách tách đề](#chọn-cách-tách-đề) · [Cấu trúc](#cấu-trúc) · [Các file .bat](#các-file-bat) · [Nhật ký buổi thi](#nhật-ký-buổi-thi) · [Pipeline gán nhãn](#chạy-lại-pipeline-gán-nhãn-từ-ảnh-gốc)
 
-- Tách đề thành số người, từng người, nhóm, cảnh; sửa được ngay trên trang.
-- Xếp hạng ba lớp bằng BM25, SigLIP2 và ghép từng người trong đề với từng người trong ảnh.
-- Ẩn ảnh đã xem và khôi phục lại; ảnh đã ẩn không hiện lại ở truy vấn sau của cùng đề.
-- Xem từng frame trên dòng thời gian của cả giờ.
-- Kéo đề và nộp bài lên DRES.
+## Phiên bản này
 
-**Thứ tự đọc:** [Cài đặt](#cài-đặt) → [Mở ứng dụng và thi](#mở-ứng-dụng-và-thi) → [Bốn lệnh chính](#bốn-lệnh-chính) (index, truy vấn, đánh giá, demo) →
-[Lỗi thường gặp](#lỗi-thường-gặp).
+`v3` giữ bộ xếp hạng ba lớp của `v1` và thay phần tách đề: mô hình ngôn ngữ đọc đề, còn luật dùng để kiểm tra và dự phòng.
+
+- **Bốn cách tách đề:** theo luật, Qwen 4B trên máy, OpenAI, OpenAI kèm viết lại theo metadata (thử nghiệm). Xem [Chọn cách tách đề](#chọn-cách-tách-đề).
+- **Mô hình chỉ trả về số thứ tự đoạn văn,** không viết lại đề. Nội dung đưa vào xếp hạng vẫn là chữ gốc của đề.
+- **Có kiểm tra:** phần nào sai định dạng hoặc trái với số người nêu trong đề thì dùng lại kết quả của luật.
+- **Hạn chế:** Qwen cần thêm khoảng 2,5 GB model; OpenAI cần API key và có tính phí. Chọn tách theo luật thì điểm giống hệt `v1`.
+
+Cả ba bản dùng chung một giao diện web: sửa phần tách đề tại chỗ, ẩn và khôi phục ảnh đã xem, xem từng ảnh theo dòng thời gian của cả giờ,
+kéo đề và nộp bài lên DRES.
+
+### So với các bản khác
+
+<div align="center">
+
+| | v1 | v2 | v3 |
+|---|---|---|---|
+| Tách đề | Luật | Qwen 4B | Luật, Qwen 4B hoặc OpenAI |
+| Tìm người trong ảnh | Nhãn có sẵn | YOLO26x và nhãn có sẵn | Nhãn có sẵn |
+| Xếp hạng | Ba lớp | Hungarian + BM25 | Ba lớp, như `v1` |
+| GPU | Không bắt buộc | Cần | Không bắt buộc |
+
+</div>
+
+Kết quả trên 120 câu, mỗi câu có đúng một ảnh đúng:
+
+<div align="center">
+
+| Bản | Hit@1 | Hit@5 | Hit@10 | Hit@20 | MRR@20 |
+|---|---:|---:|---:|---:|---:|
+| v1, và v3 tách theo luật | .2417 | .4083 | **.5167** | **.6333** (76/120) | .3268 |
+| v2 | .2000 | .4333 | .5000 | .6083 (73/120) | .3102 |
+| v3 tách bằng GPT-6 | **.2667** | **.4417** | .5083 | .5917 (71/120) | **.3424** |
+
+</div>
+
+Với 120 câu, các mức chênh này chỉ ứng với vài câu nên chưa đủ để kết luận bản nào tốt hơn hẳn. GPT-6 được dùng qua giao diện ChatGPT,
+không phải chế độ OpenAI có sẵn trong app.
+
+## Kiến trúc
+
+<p align="center">
+  <img src="docs/figures/arch-v3.png" alt="Sơ đồ kiến trúc v3: Mô hình ngôn ngữ tách đề, luật kiểm tra lại, sau đó dùng ba lớp của v1. Nét đứt là phần chỉ có ở chế độ OpenAI + metadata." width="820">
+</p>
+
+<p align="center"><em>Mô hình ngôn ngữ tách đề, luật kiểm tra lại, sau đó dùng ba lớp của v1. Nét đứt là phần chỉ có ở chế độ OpenAI + metadata.<br>Ô xám là mô hình học máy. Phần trên (Online) chạy khi có truy vấn, phần dưới (Offline) chuẩn bị một lần.</em></p>
+
+**Tách đề** (`ai_query_adapter.py`, `ai_parser/`):
+
+<div align="center">
+
+| Cách tách | Nơi chạy | Khi gặp lỗi |
+|---|---|---|
+| Theo luật (`rule`) | Trên máy, không cần model | Không áp dụng |
+| Qwen 4B (`slm`) | Trên máy, qua llama.cpp | Tự dùng kết quả của luật |
+| OpenAI (`openai`) | Gửi các đoạn của đề tới OpenAI | Lỗi API: báo trên trang. Kết quả sai định dạng: dùng luật |
+| OpenAI + metadata | Như trên | Lỗi API: báo trên trang. Kết quả sai định dạng: dùng luật |
+
+</div>
+
+- Đề nêu rõ tổng số người thì số đó được giữ, mô hình không đổi được.
+- Chế độ **OpenAI + metadata** thêm ba thứ: cụm từ tìm kiếm viết theo nhãn ảnh, gợi ý nhãn cho từng người, và lọc bỏ ảnh không có người
+  mặc áo đúng màu.
+
+**Xếp hạng** (`search_engine.py`, dùng lại ba lớp của `v1`):
+
+<div align="center">
+
+| Lớp | Thành phần | Trọng số |
+|---|---|---:|
+| 1 | Số người: đề nêu rõ / đề chỉ nêu tối thiểu | 3,0 / 0,5 |
+| 1 | Tên người trong nhãn | 1,125 |
+| 1 | BM25 tiếng Việt, BM25 tiếng Anh, câu cảnh SigLIP2 (lấy trung bình ba kênh) | 0,5 mỗi kênh |
+| 1 | Ảnh toàn khung và vùng có người, SigLIP2 | 2,0 |
+| 2 | Ghép người: hồ sơ người, từ khóa, ảnh cắt từng người, giới tính, hành động, tên | 4,5 |
+| 3 | Phần cảnh của đề so với caption và mô tả của thầy | 0,75 |
+
+</div>
+
+- **Lớp 2** tìm cách ghép có tổng điểm cao nhất. Trong điểm ghép, ảnh cắt từng người nhân 3,0, sai giới tính trừ 2, khớp từ khóa hành động
+  cộng 1, đúng tên cộng 10. Người trong đề không ghép được ai nhận -1,5, nên detector bỏ sót một người không làm mất ảnh.
+- **Thứ tự cuối:** ảnh qua lớp 3 đứng trước, rồi tới ảnh dừng ở lớp 2, cuối cùng là các ảnh còn lại.
 
 ## Yêu cầu
 
@@ -244,8 +323,8 @@ Kết quả được chấm theo đúng ID ảnh. Mỗi câu chỉ có một đ�
 nạp model. Thêm `--parser slm` hoặc `--parser openai` để đo với Qwen 4B hoặc OpenAI, sau khi chuẩn bị như mục
 [Chọn cách tách đề](#chọn-cách-tách-đề). OpenAI có tính phí.
 
-Kết quả từng câu của `v1`, `v2` và `v3` nằm trong [`ket-qua-3-phien-ban/`](ket-qua-3-phien-ban/). Ở đó `v3` tách đề bằng GPT-6 nên
-điểm khác với `v3` tách đề theo luật (Hit@20 .5917 so với .6333; MRR@20 .3424 so với .3268).
+So sánh ba bản: xem [Phiên bản này](#phiên-bản-này). `retrieval\evaluate.py` thử nhanh cách BTC thêm dần gợi ý trên 7 đề trong
+`retrieval/dev_queries.json`. Lệnh này cần Qwen 4B.
 
 ### 4. Demo
 
@@ -273,7 +352,6 @@ $env:ARIES_QUERY_PARSER = "rule"; .venv\Scripts\python.exe retrieval\web_app.py
 ## Cấu trúc
 
 ```
-ket-qua-3-phien-ban/     kết quả chạy 120 câu của v1, v2, v3 (v3 tách đề bằng GPT-6), kèm log từng câu
 notebooks/               mã nguồn 11 notebook đã chạy trên Kaggle, xem notebooks/README.md
 labeling/                HỆ THỐNG GÁN NHÃN: sinh dữ liệu cho truy vấn
   config.yaml              đường dẫn, ngưỡng, model (đường dẫn tính từ labeling/; dữ liệu ở ../data)
@@ -302,7 +380,9 @@ docs/                    thiết kế
 requirements.txt         thư viện máy local (setup.bat cài)
 ```
 
-## Các file `.bat` (trong `tools/`)
+## Các file `.bat`
+
+Tất cả nằm trong `tools/`.
 
 | File | Việc |
 |---|---|
@@ -346,31 +426,24 @@ Ngay dưới ô đề, mỗi cụm người, nhóm, cảnh là một dòng sửa
 
 Menu này không có cách tách theo luật. Để dùng cách đó, chạy lệnh ở mục [Demo](#4-demo).
 
-## Cách xử lý truy vấn
+## Nhật ký buổi thi
 
-Thiết kế chi tiết: `docs/retrieval-design.md`. Code: `retrieval/search_engine.py`, mỗi lớp là một hàm.
-
-1. **Tách đề** bằng Qwen 4B, OpenAI hoặc theo luật (`SearchEngine.parse_query`): mô tả từng người và ràng buộc số người. Các câu gốc cung cấp nội dung cho kênh cảnh.
-2. **Lớp 1** (`layer1`), cả 5.000 ảnh: số người (khớp detector hoặc mô tả của thầy; đề nêu rõ số người thì gần như bắt
-   buộc), tên, BM25 + SigLIP2 trên caption và mô tả của thầy, ảnh SigLIP2. Giữ 1.000 ảnh.
-3. **Lớp 2** (`layer2`): ghép một-một từng cụm-người với một người trong ảnh, dựa trên nhãn trang phục, hành động,
-   vùng, giới tính và crop ảnh. Giữ 200 ảnh.
-4. **Lớp 3** (`layer3`): chi tiết cảnh còn lại xếp hạng cuối.
-
-Ngoài bộ 120 câu ở mục [Đánh giá](#3-đánh-giá), `retrieval\evaluate.py` thử nhanh cách BTC thêm dần gợi ý trên 7 đề trong
-`retrieval/dev_queries.json`. Lệnh này cần Qwen 4B.
-
-Nhật ký buổi thi: `web_app.py` ghi mỗi lần tìm (câu truy vấn, bản sửa tay, danh sách id kết quả) và mỗi lần nộp
+`web_app.py` ghi mỗi lần tìm (câu truy vấn, bản sửa tay, danh sách id kết quả) và mỗi lần nộp
 vào `data/runtime/search_logs/searches.jsonl`, kèm task DRES đang chạy và tên hệ thống (branch + commit; đặt
 `SEARCH_SYSTEM=...` để đổi tên). Sau buổi thi, khi có đáp án (CSV `task,image_ids` theo taskId hoặc taskTemplateId,
 hoặc JSON `{task: [id, ...]}`):
 
-    .venv\Scripts\python.exe retrieval\rank_report.py --truth dap_an.csv
+```powershell
+.venv\Scripts\python.exe retrieval\rank_report.py --truth dap_an.csv
+```
 
 In bảng Recall@K (số chính: cửa sổ ±3 khung cùng giờ) và ghi `searches.csv`, `tasks.csv`, `summary.md` vào
 `data/runtime/search_logs/report/`.
 
 ## Chạy lại pipeline gán nhãn từ ảnh gốc
+
+<details>
+<summary>Mười bước, chỉ cần khi có ảnh mới hoặc muốn làm lại nhãn</summary>
 
 Chỉ cần khi có ảnh mới hoặc muốn làm lại nhãn. Các bước GPU nặng chạy trên Kaggle/Colab; máy 6 GB không đủ cho VLM.
 Mọi lệnh chạy ở gốc repo bằng `.venv\Scripts\python.exe`.
@@ -389,6 +462,8 @@ Mọi lệnh chạy ở gốc repo bằng `.venv\Scripts\python.exe`.
 | 10. Chia sẻ dữ liệu | `tools\upload_data.bat` | local |
 
 Chi tiết từng stage: `python labeling\pipeline\main.py --help` và docstring đầu mỗi module trong `labeling/pipeline/modules/`.
+
+</details>
 
 ## Ghi chú
 

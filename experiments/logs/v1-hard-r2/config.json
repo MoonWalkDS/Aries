@@ -1,0 +1,20 @@
+{
+  "run_id": "v1-hard-r2",
+  "command": [
+    "eval120/run_eval.py",
+    "Aries-v1",
+    "v1-hard-r2",
+    "--filter",
+    "hard"
+  ],
+  "commit": "56bd2f0c417a1ed71c193410d5776c35401a2d11",
+  "dirty": "",
+  "filter": "hard",
+  "parser": null,
+  "translation_rev": "c8d2853e77f5fae31124d993e0b35176b1c8914e",
+  "exports": "Aries-v3/data/exports",
+  "started": "2026-12-29T22:27:54+07:00",
+  "python": "3.12.10",
+  "torch": "2.11.0+cu128",
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"
+}

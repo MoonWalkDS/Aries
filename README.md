@@ -333,12 +333,12 @@ Cả bốn lệnh dưới đây dùng cách tách đề theo luật (`rule`), n�
 ### 3. Đánh giá
 
 ```powershell
-.venv\Scripts\python.exe retrieval\benchmark120.py --run-id v3-rule
+.venv\Scripts\python.exe experiments\benchmark120.py --run-id chay-lai
 ```
 
-- **Đầu vào:** 120 truy vấn kèm đáp án trong `retrieval/benchmark120.jsonl`.
-- **Đầu ra:** `logs/<run-id>/` gồm `config.json` (lệnh, commit, máy chạy), `queries.jsonl` (top 20, hạng đúng, thời gian, lỗi
-  của từng câu) và `summary.json`. Lệnh dừng nếu `run-id` đã có, để không ghi đè log cũ: chạy lần nữa thì đổi tên, ví dụ `--run-id v3-rule-2`.
+- **Đầu vào:** 120 truy vấn kèm đáp án trong `experiments/benchmark120.jsonl`.
+- **Đầu ra:** `experiments/logs/<run-id>/` gồm `config.json` (lệnh, commit, máy chạy), `queries.jsonl` (top 20, hạng đúng, thời gian, lỗi
+  của từng câu) và `summary.json`. Lệnh dừng nếu `run-id` đã có, để không ghi đè log cũ: chạy lần nữa thì đổi tên, ví dụ `--run-id chay-lai-2`.
 - **Mong đợi:** chạy khoảng 4 phút trên máy đo, ra kết quả sau:
 
   | Hit@1 | Hit@5 | Hit@10 | Hit@20 | MRR@20 | Trung vị mỗi câu |
@@ -349,7 +349,7 @@ Kết quả được chấm theo đúng ID ảnh. Mỗi câu chỉ có một đ�
 nạp model. Thêm `--parser slm` hoặc `--parser openai` để đo với Qwen 4B hoặc OpenAI, sau khi chuẩn bị như mục
 [Chọn cách tách đề](#chọn-cách-tách-đề). OpenAI có tính phí.
 
-So sánh ba bản: xem [Phiên bản này](#phiên-bản-này). `retrieval\evaluate.py` thử nhanh cách BTC thêm dần gợi ý trên 7 đề trong
+Log các lần đo của ba bản và bảng so sánh đầy đủ: [experiments/](experiments/README.md). `retrieval\evaluate.py` thử nhanh cách BTC thêm dần gợi ý trên 7 đề trong
 `retrieval/dev_queries.json`. Lệnh này cần Qwen 4B.
 
 ### 4. Demo
@@ -373,7 +373,7 @@ $env:ARIES_QUERY_PARSER = "rule"; .venv\Scripts\python.exe retrieval\web_app.py
 | Tải dữ liệu bị ngắt hoặc báo `429` | Chạy lại đúng lệnh đó, file đã tải được giữ |
 | `CUDA out of memory` | Đóng chương trình khác đang dùng GPU rồi chạy lại |
 | Hiện `UserWarning: Recommended: pip install sacremoses` | Chỉ là cảnh báo, bỏ qua |
-| `benchmark120.py` dừng vì `run-id` đã có | Đổi tên sau `--run-id`, ví dụ `v3-rule-2` |
+| `benchmark120.py` dừng vì `run-id` đã có | Đổi tên sau `--run-id`, ví dụ `chay-lai-2` |
 
 ## Cấu trúc
 
@@ -394,11 +394,13 @@ retrieval/               HỆ THỐNG TRUY VẤN
   build_search_index.py    dựng chỉ mục data/exports/search_index/
   web_app.py, index.html   web truy vấn + nộp DRES
   query.py                 truy vấn một câu từ dòng lệnh
-  benchmark120.py          đánh giá 120 câu trong benchmark120.jsonl, ghi log vào logs/<run-id>/
   evaluate.py              thử nhanh trên dev_queries.json
   search_log.py            nhật ký mọi lần tìm/nộp: data/runtime/search_logs/searches.jsonl
   rank_report.py           sau buổi thi: dò hạng ảnh đúng trong nhật ký, xuất CSV + bảng Recall@K
   common.py                hằng số, đường dẫn, hàm dùng chung
+experiments/             THỰC NGHIỆM: đo recall trên 120 câu, xem experiments/README.md
+  benchmark120.py          chạy 120 câu trong benchmark120.jsonl, chấm điểm, ghi log
+  logs/                    log các lần đo của v1, v2, v3
 submission/              HỆ THỐNG NỘP BÀI: fetch_task.py (kéo đề), submit_task.py (đăng nhập, nộp bài DRES)
 tools/                   các file .bat + huggingface_data.py (tải / đẩy dữ liệu HF)
 data/                    (không vào git) dataset/ ảnh + mô tả của thầy, intermediate/ đầu ra trung gian, exports/ sản phẩm

@@ -1,0 +1,21 @@
+{
+  "run_id": "v3-chatgpt-r1",
+  "command": [
+    "run_v3_chat.py",
+    "../Aries-v3",
+    "v3-chatgpt-r1",
+    "../llm-parsing/chatgpt.jsonl",
+    "--model",
+    "ChatGPT (giao diện chat, chưa rõ phiên bản), 30/12/2026"
+  ],
+  "commit": "a1e0e2e2e0517e9f443a75333b1c08a968682bc0",
+  "dirty": "",
+  "parser": "chat",
+  "model": "GPT-6 (qua giao diện ChatGPT; tên do người chạy cung cấp), 30/12/2026",
+  "parses": "chatgpt.jsonl",
+  "translation_rev": "c8d2853e77f5fae31124d993e0b35176b1c8914e",
+  "started": "2026-12-30T23:31:32+07:00",
+  "python": "3.12.10",
+  "torch": "2.11.0+cu128",
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"
+}

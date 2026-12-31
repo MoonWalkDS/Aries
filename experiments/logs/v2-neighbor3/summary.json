@@ -1,0 +1,13 @@
+{
+  "n": 120,
+  "errors": 0,
+  "parser_fallbacks": 0,
+  "R@1": 0.1667,
+  "R@5": 0.35,
+  "R@10": 0.425,
+  "R@20": 0.5083,
+  "MRR@20": 0.2567,
+  "found@20": 61,
+  "median_search_ms": 317.6,
+  "median_parse_ms": 1460.9
+}

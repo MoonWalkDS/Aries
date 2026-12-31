@@ -1,0 +1,20 @@
+File đính kèm có 120 truy vấn tìm ảnh bếp. Mỗi truy vấn bắt đầu bằng "### <id>", theo sau là các đoạn tiếng Việt được đánh số. Hãy tự đọc hiểu và tách từng truy vấn theo các quy tắc dưới đây. Không viết code để tách, không tìm trên mạng, không đoán ảnh đáp án.
+
+- people: mỗi mảng ID mô tả đúng một người riêng biệt. Gộp đại từ, ngoại hình, quần áo, hành động, đồ đang cầm và vị trí của cùng người vào một mảng. Chuyển sang mảng mới khi mô tả người khác. Không dùng cùng ID cho hai người.
+- group: một nhóm người được mô tả chung, gồm ID các đoạn và n là số người trong nhóm. Chỉ dùng khi có mô tả chung tách biệt với people, ví dụ hai người khác đang rửa bát. Nếu không có, trả null. Nếu có thêm nhóm riêng với hành động khác, giữ các đoạn đó trong scene và tính họ trong số tối thiểu.
+- scene: ID các đoạn nói về đồ vật, vị trí, trạng thái và bố cục chung. Có thể dùng lại ID từ people hoặc group nếu đoạn cũng có chi tiết cảnh. Giữ đủ chi tiết có trong đầu vào, kể cả bếp trống.
+- person_count_constraint: tổng số người tối thiểu và tối đa trong ảnh. Nêu tổng chính xác thì đặt hai số bằng nhau, kể cả 0. Cộng người nhìn rõ và bị che khi đề nêu hai số. Nếu chỉ tả K người và không giới hạn tổng, max_count là null. Đồ vật có số lượng không tính vào số người.
+
+Ví dụ:
+1: Thầy Linh mặc áo len xanh.
+2: Anh ấy cầm bát.
+3: Hai người khác đang rửa chén.
+4: Trên đảo có chảo đen.
+{"id":"vi-du","people":[[1,2]],"group":{"segments":[3],"n":2},"scene":[4],"person_count_constraint":{"min_count":3,"max_count":null}}
+
+Quy tắc đầu ra:
+- Mỗi truy vấn đúng một dòng JSON (JSONL), giữ nguyên id và thứ tự trong file, đủ các khóa: id, people, group, scene, person_count_constraint.
+- Chỉ ghi số thứ tự đoạn, bắt đầu từ 1 trong từng truy vấn. Không chép lại chữ, không dùng số không có trong truy vấn.
+- Mỗi đoạn phải có mặt ở ít nhất một trong people, group hoặc scene.
+- Không có người thì people là [], group là null, min_count và max_count đều là 0.
+- Làm lần lượt 30 truy vấn mỗi lượt, đặt trong một khối code, không giải thích. Hết mỗi lượt thì dừng; khi tôi nhắn "tiếp" thì làm 30 truy vấn kế tiếp, cho tới đủ 120.

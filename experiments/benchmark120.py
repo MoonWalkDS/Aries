@@ -1,7 +1,7 @@
 """Đánh giá trên 120 truy vấn (benchmark120.jsonl), chấm đúng ID ảnh, ghi log từng truy vấn.
 
-    .venv/Scripts/python.exe retrieval/benchmark120.py --run-id v3-rule
-Ghi logs/<run-id>/: config.json (lệnh, commit, máy chạy), queries.jsonl (top 20, hạng đúng, thời gian, lỗi), summary.json.
+    .venv/Scripts/python.exe experiments/benchmark120.py --run-id chay-lai
+Ghi experiments/logs/<run-id>/: config.json (lệnh, commit, máy chạy), queries.jsonl (top 20, hạng đúng, thời gian, lỗi), summary.json.
 Mỗi câu có một đáp án nên Hit@K bằng Recall@K. Thời gian gồm tách đề và xếp hạng, không gồm nạp model.
 """
 from __future__ import annotations
@@ -16,7 +16,9 @@ import sys
 import time
 from pathlib import Path
 
-from common import EXPORTS_DIR, REPO_ROOT, TRANSLATION_REVISION
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "retrieval"))
+from common import EXPORTS_DIR, REPO_ROOT, TRANSLATION_REVISION  # noqa: E402
 
 
 def summarize(rows: list[dict]) -> dict:
@@ -40,7 +42,7 @@ def main() -> None:
     ap.add_argument("--run-id", required=True)
     ap.add_argument("--parser", choices=("rule", "slm", "openai"), default="rule")
     args = ap.parse_args()
-    out = REPO_ROOT / "logs" / args.run_id
+    out = HERE / "logs" / args.run_id
     if out.exists():
         raise SystemExit(f"{out} đã có. Chọn --run-id khác để không ghi đè log cũ.")
 
@@ -48,11 +50,11 @@ def main() -> None:
     from search_engine import SearchEngine
 
     engine = SearchEngine(parser_mode=args.parser)
-    lines = Path(__file__).with_name("benchmark120.jsonl").read_text(encoding="utf-8").splitlines()
+    lines = (HERE / "benchmark120.jsonl").read_text(encoding="utf-8").splitlines()
     engine.search("Một người đứng cạnh tủ lạnh.", top=20)   # làm nóng, không tính giờ
     out.mkdir(parents=True)
     config = {"run_id": args.run_id, "command": sys.argv, "parser": args.parser, "commit": git("rev-parse", "HEAD"),
-              "uncommitted": git("status", "--short", "retrieval"), "exports": str(EXPORTS_DIR), "translation_revision": TRANSLATION_REVISION,
+              "uncommitted": git("status", "--short", "retrieval"), "exports": EXPORTS_DIR.relative_to(REPO_ROOT).as_posix(), "translation_revision": TRANSLATION_REVISION,
               "started": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "python": platform.python_version(),
               "torch": torch.__version__, "gpu": torch.cuda.get_device_name() if torch.cuda.is_available() else None}
     (out / "config.json").write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -100,7 +100,7 @@ không phải chế độ OpenAI có sẵn trong app.
 
 - Windows 10/11, Python 3.12. Node.js 18+ chỉ cần khi mở viewer nhãn hoặc chạy test giao diện.
 - Khoảng 20 GB đĩa trống cho thư viện, model và dữ liệu.
-- GPU NVIDIA không bắt buộc. Số đo dưới đây chạy trên RTX 4050 Laptop 6 GB. Chưa đo trên máy chỉ có CPU.
+- GPU NVIDIA không bắt buộc. Số đo dưới đây chạy trên RTX 4050 Laptop 6 GB. Chạy thử trên cùng máy khi tắt GPU, chỉ dùng CPU: mở web khoảng 42 giây, mỗi lần tìm khoảng 1–1,5 giây.
 - Mạng ở lần chạy đầu để tải SigLIP2 (khoảng 4,5 GB) và model dịch `opus-mt-vi-en`.
 - Tài khoản Hugging Face miễn phí. Dataset [`DS314/img314`](https://huggingface.co/datasets/DS314/img314) công khai, không cần xin quyền.
 

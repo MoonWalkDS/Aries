@@ -81,8 +81,8 @@ class LlamaServerParser:
         log_path = config.RUNTIME_DIR / "llama-server.log"
         log_path.parent.mkdir(parents=True, exist_ok=True)
         with log_path.open("wb") as log:
-            self.proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT,
-                                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            # Không dùng CREATE_NO_WINDOW: Qwen phải chung cửa sổ với web để đóng cửa sổ là tắt cả hai.
+            self.proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         deadline = time.time() + config.LLAMA_TIMEOUT
         while time.time() < deadline:
             if self.is_up():

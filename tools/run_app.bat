@@ -25,10 +25,13 @@ echo Chọn bộ tách truy vấn:
 echo   1. SLM local - Qwen 4B
 echo   2. OpenAI - GPT-6.2 Sol
 echo   3. OpenAI - GPT-6.2 Sol + viết lại theo metadata (thử nghiệm)
-choice /C 123 /N /M "Nhập 1, 2 hoặc 3: "
-if errorlevel 4 exit /b 1
+echo   4. Theo luật - không cần tải model hay API key
+choice /C 1234 /N /M "Nhập 1, 2, 3 hoặc 4: "
+if errorlevel 5 exit /b 1
 if not errorlevel 1 exit /b 1
-if errorlevel 3 (
+if errorlevel 4 (
+  set "ARIES_QUERY_PARSER=rule"
+) else if errorlevel 3 (
   set "ARIES_QUERY_PARSER=openai"
   set "ARIES_OPENAI_QUERY_REWRITE=1"
 ) else if errorlevel 2 (

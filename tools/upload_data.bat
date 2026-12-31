@@ -16,7 +16,7 @@ if not exist ".venv\Scripts\python.exe" (
 )
 set "PY=.venv\Scripts\python.exe"
 set PYTHONIOENCODING=utf-8
-rem Chỉ dành cho chủ dữ liệu: đẩy data/ và file máy sinh trong labeling/annotations/ lên Hugging Face (repo riêng tư).
+rem Chỉ dành cho chủ dữ liệu: đẩy data/ và file máy sinh trong labeling/annotations/ lên Hugging Face (repo công khai).
 rem Script hỏi xác nhận trước khi đẩy.
 "%PY%" tools\huggingface_data.py upload %*
 exit /b %errorlevel%

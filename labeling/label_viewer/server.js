@@ -264,4 +264,8 @@ http.createServer(async (req, res) => {
   console.log(`${store.images.length} ảnh, ${Object.keys(store.profiles).length} profile nhãn.`);
   console.log(`Mở http://localhost:${PORT}`);
   console.log(auth.enabled ? `Bắt đăng nhập: ${Object.keys(auth.doc.users).length} tài khoản trong users.json.` : 'Không có users.json: KHÔNG bắt đăng nhập. Đừng mở ra internet khi chưa tạo tài khoản (npm run adduser -- <tên> --admin).');
+}).on('error', (e) => {
+  if (e.code !== 'EADDRINUSE') throw e;
+  console.error(`Cổng ${PORT} đang bận. Có thể viewer đang mở ở cửa sổ khác: dùng cửa sổ đó, hoặc tắt nó rồi chạy lại.`);
+  process.exit(1);
 });

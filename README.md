@@ -24,6 +24,9 @@ hệ thống thi DRES.
 Hungarian; `v3` (bản này) dùng lại bộ xếp hạng của `v1` và thêm tách đề bằng Qwen 4B hoặc OpenAI; `v4` cải tiến giao diện của `v3`,
 không đổi cách xếp hạng. Cả bốn phiên bản dùng chung giao diện web của `v4`.
 
+**Đọc phần nào:** [Cài đặt](#cài-đặt) → [Mở ứng dụng và thi](#mở-ứng-dụng-và-thi) → [Bốn lệnh chính](#bốn-lệnh-chính) (index, truy vấn, đánh giá, demo) →
+[Lỗi thường gặp](#lỗi-thường-gặp).
+
 ## Yêu cầu
 
 - Windows 10/11, Python 3.12. Node.js 18+ chỉ cần khi mở viewer nhãn hoặc chạy test giao diện.
@@ -37,9 +40,32 @@ huggingface_hub 2.8.0, sentencepiece 0.2.3. Danh sách đầy đủ ở `require
 
 ## Cài đặt
 
-Mọi lệnh trong README chạy bằng PowerShell ở **thư mục gốc của repo**.
+### Chuẩn bị
 
-1. Cài môi trường. Lệnh này tạo `.venv`, cài thư viện và tạo `.env` từ `.env.example`:
+1. Cài [Python 3.12](https://www.python.org/downloads/windows/) (nhớ tick **Add python.exe to PATH**) và [Git](https://git-scm.com/downloads/win).
+2. Mở PowerShell: nhấn phím Windows, gõ `PowerShell`, nhấn `Enter`. Kiểm tra bằng lệnh sau, phải in ra `Python 3.12...`:
+
+   ```powershell
+   python --version
+   ```
+
+3. Tải mã nguồn của bản `v3` rồi vào thư mục vừa tải:
+
+   ```powershell
+   git clone --branch v3 https://github.com/MoonWalkDS/Aries.git
+   ```
+
+   ```powershell
+   cd Aries
+   ```
+
+Mọi lệnh từ đây chạy trong cửa sổ PowerShell này, ở **thư mục gốc của repo** (thư mục `Aries` có chứa `README.md`). Mở cửa sổ mới thì
+phải `cd` vào lại thư mục đó.
+
+### Các bước cài
+
+1. Cài môi trường. Lệnh này tạo `.venv`, cài thư viện và tạo `.env` từ `.env.example`. Lần đầu phải tải vài GB. Chờ đến khi hiện
+   `[XONG]` rồi nhấn phím bất kỳ:
 
    ```powershell
    .\tools\setup.bat
@@ -74,6 +100,8 @@ Mọi lệnh trong README chạy bằng PowerShell ở **thư mục gốc của 
    .\tools\download_data.bat --images download
    ```
 
+   Mất khoảng 40–60 phút trên máy đo, tùy mạng. Thanh tiến trình có thể đứng yên nhiều phút dù vẫn đang tải; chờ đến khi hiện `[XONG]`.
+
    Đã có sẵn ảnh trên máy thì thay `download` bằng đường dẫn thư mục ảnh.
 
 Sau bước 3, thư mục `data/` phải có:
@@ -88,6 +116,76 @@ data/
   exports/search_index/              chỉ mục dựng sẵn
 ```
 
+## Mở ứng dụng và thi
+
+Làm phần này sau khi [cài đặt](#cài-đặt) xong. Giao diện của cả bốn phiên bản giống nhau.
+
+### Bước 1. Mở ứng dụng
+
+Cách nhanh nhất, không cần Qwen hay API key:
+
+```powershell
+$env:ARIES_QUERY_PARSER = "rule"; .venv\Scripts\python.exe retrieval\web_app.py
+```
+
+Muốn tách đề bằng Qwen 4B hoặc OpenAI thì chuẩn bị như mục [Chọn cách tách đề](#chọn-cách-tách-đề), rồi chạy lệnh sau và nhấn `1`, `2` hoặc `3`:
+
+```powershell
+.\tools\run_app.bat
+```
+
+Chờ khoảng 1–2 phút đến khi cửa sổ PowerShell in `Sẵn sàng: http://127.0.0.1:8314`. Trình duyệt tự mở trang tìm ảnh; nếu không, tự mở
+địa chỉ đó. **Giữ cửa sổ PowerShell mở** trong lúc dùng. Tắt ứng dụng bằng `Ctrl+C`.
+
+### Bước 2. Tìm thử, không cần tài khoản
+
+1. Hộp **Cấu hình DRES** tự hiện khi chưa có tài khoản. Bấm **Đóng**.
+2. Gõ `Một người đang mở tủ lạnh trong bếp.` vào ô đề, bấm **Tìm** hoặc nhấn `Ctrl+Enter`.
+3. Ảnh hiện theo thứ tự từ khớp nhất. Bấm vào ảnh để xem lớn, `Esc` để đóng, `←` `→` để chuyển trang.
+
+### Bước 3. Chuẩn bị trước giờ thi
+
+1. Bấm biểu tượng phích cắm ở góc trên bên phải để mở **Cấu hình DRES**. Điền `DRES_USERNAME` và `DRES_PASSWORD` do ban tổ chức cấp, giữ
+   nguyên các ô còn lại trừ khi ban tổ chức báo khác, rồi bấm **Lưu**. Thông tin lưu vào `.env` trên máy này.
+2. Bấm biểu tượng bánh răng, chọn **Dùng cấu hình thi**: 6 ảnh mỗi trang, tự kiểm tra gợi ý mới mỗi 10 giây có âm báo, luôn hỏi trước khi
+   nộp, và ẩn phần tách đề (nhấn `F` để hiện lại).
+3. Bấm **Truy vấn lại** để thử kết nối. Trang báo `Không có task chạy` hoặc `Chưa có đề` là đã kết nối được, chỉ là chưa đến giờ thi. Nếu báo lỗi, xem bảng ở cuối mục này.
+
+### Bước 4. Làm một câu
+
+1. **Lấy đề.** Khi ban tổ chức bắt đầu câu, bấm **Truy vấn lại**. Trang tự điền đề, tìm luôn và hiện đồng hồ đếm ngược ở góc trên bên trái.
+2. **Xem kết quả.** Nhấn `1`–`9` để mở ảnh thứ mấy của trang. Ảnh không phải thì trỏ chuột vào rồi nhấn `Delete` để ẩn; `Z` để hoàn tác.
+   Ảnh đã ẩn không hiện lại trong cả câu đó; xem hoặc khôi phục ở **Kho ảnh loại**.
+3. **Gần đúng nhưng lệch thời điểm.** Mở ảnh lớn, nhấn `,` hoặc `.` để lùi hoặc tới từng ảnh trong cùng giờ, hay kéo trên dòng thời gian.
+   `/` để về ảnh ban đầu.
+4. **Chưa thấy ảnh đúng.** Nhấn `F` để hiện phần tách đề, sửa số người, giờ hoặc mô tả từng người rồi bấm **Tìm lại**.
+5. **Có gợi ý mới.** Trang hiện thanh báo ở đầu trang. Nhấn `N` để lấy gợi ý mới và tìm lại. Các nút `L1`, `L2`... để quay về gợi ý trước.
+6. **Nộp.** Mở đúng ảnh rồi nhấn `Enter`, hoặc bấm **Nộp** trên ảnh. Kiểm tra ảnh trong hộp xác nhận rồi nhấn `Enter` lần nữa.
+   **Nộp sai bị trừ điểm.**
+7. **Đọc kết quả** ở góc dưới bên trái:
+   - `ĐÚNG`: xong câu này, chờ câu sau.
+   - `SAI`: tìm tiếp rồi nộp ảnh khác.
+   - `ĐANG CHỜ CHẤM`: không cần làm gì.
+
+Sang câu mới, trang cũng báo như có gợi ý mới: nhấn `N` rồi làm lại từ bước 4.2.
+
+**Câu hỏi QA (trả lời bằng chữ):** khi kéo đề, trang tự chuyển sang **Nộp QA** nếu DRES báo loại câu hỏi này; nếu chưa chuyển thì nhấn `Q`.
+Gõ câu trả lời vào ô **Câu trả lời QA**, nhấn `Enter` rồi xác nhận.
+
+### Khi thi gặp lỗi
+
+| Trang báo | Cách xử lý |
+|---|---|
+| `Thiếu DRES_USERNAME / DRES_PASSWORD` hoặc lỗi `401` | Mở **Cấu hình DRES**, điền lại tài khoản và mật khẩu rồi bấm **Lưu** |
+| `Chưa có buổi thi nào đang ACTIVE` | Ban tổ chức chưa mở buổi thi. Chờ rồi bấm **Truy vấn lại** |
+| `404` | Xoá trống `DRES_EVALUATION_ID` để trang tự lấy, rồi bấm **Lưu** |
+| `400` khi nộp | Câu đã hết giờ hoặc chưa bắt đầu |
+| `412` khi nộp | Ảnh này đã nộp rồi, hoặc nhóm đã nộp đúng câu này |
+| Không gọi được trang | Cửa sổ PowerShell đã bị tắt. Làm lại bước 1 |
+
+Nhấn `?` trên trang để xem đủ phím tắt. Phím tắt không chạy khi con trỏ đang ở trong ô nhập: bấm vào dòng số trang
+(ví dụ `1–6 / 300`) để thoát khỏi ô nhập, tránh bấm nhầm vào ảnh.
+
 ## Bốn lệnh chính
 
 Cả bốn lệnh dưới đây dùng cách tách đề theo luật (`rule`), nên không cần Qwen hay API key. Mỗi lệnh mất khoảng 1–2 phút để nạp model.
@@ -100,7 +198,7 @@ Cả bốn lệnh dưới đây dùng cách tách đề theo luật (`rule`), n�
 
 - **Đầu vào:** `castle_dataset.jsonl`, `captions.jsonl`, `teacher_metadata.csv`.
 - **Đầu ra:** `data/exports/search_index/`. Lệnh **ghi đè** chỉ mục đang có.
-- **Mong đợi:** chạy khoảng 5 phút trên máy đo, dòng cuối là `Xong: 14164 người, 68308 câu cảnh -> ...\search_index`.
+- **Mong đợi:** chạy khoảng 6 phút trên máy đo, dòng cuối là `Xong: 14164 người, 68308 câu cảnh -> ...\search_index`.
 - Bước tải dữ liệu đã kèm chỉ mục dựng sẵn, nên chỉ cần chạy lại khi nhãn hoặc caption thay đổi.
 
 ### 2. Truy vấn
@@ -129,8 +227,8 @@ Cả bốn lệnh dưới đây dùng cách tách đề theo luật (`rule`), n�
 
 - **Đầu vào:** 120 truy vấn kèm đáp án trong `retrieval/benchmark120.jsonl`.
 - **Đầu ra:** `logs/<run-id>/` gồm `config.json` (lệnh, commit, máy chạy), `queries.jsonl` (top 20, hạng đúng, thời gian, lỗi
-  của từng câu) và `summary.json`. Lệnh dừng nếu `run-id` đã có, để không ghi đè log cũ.
-- **Mong đợi:** chạy khoảng 3–4 phút trên máy đo, ra kết quả sau:
+  của từng câu) và `summary.json`. Lệnh dừng nếu `run-id` đã có, để không ghi đè log cũ: chạy lần nữa thì đổi tên, ví dụ `--run-id v3-rule-2`.
+- **Mong đợi:** chạy khoảng 4 phút trên máy đo, ra kết quả sau:
 
   | Hit@1 | Hit@5 | Hit@10 | Hit@20 | MRR@20 | Trung vị mỗi câu |
   |---:|---:|---:|---:|---:|---:|
@@ -151,15 +249,17 @@ $env:ARIES_QUERY_PARSER = "rule"; .venv\Scripts\python.exe retrieval\web_app.py
 - Không có tài khoản DRES vẫn tìm ảnh được: đóng hộp **Cấu hình DRES**, gõ đề rồi bấm **Tìm**.
 - Để chạy với Qwen 4B hoặc OpenAI, dùng `.\tools\run_app.bat`.
 
-## Dùng trang web
+## Lỗi thường gặp
 
-- **Tìm:** dán đề rồi bấm **Tìm** hoặc `Ctrl+Enter`. Bấm **Truy vấn lại** để kéo đề đang chạy trên DRES.
-- **Sửa tách đề:** sửa ngay dưới ô đề rồi bấm **Tìm lại**. Nút **Ẩn form** (`F`) thu gọn phần này.
-- **Ẩn ảnh:** bấm **Loại**, hoặc trỏ chuột vào ảnh rồi nhấn `Delete` hoặc `X`. `Z` hoàn tác. Mở **Kho ảnh loại** để khôi phục. Trang chỉ
-  lưu ID trong trình duyệt, không xóa file ảnh.
-- **Xem từng frame:** mở ảnh lớn rồi bấm hoặc kéo trên dòng thời gian. `,` và `.` lùi hoặc tới một frame, `/` về ảnh gốc.
-- **Nộp:** trang hỏi xác nhận trước khi gửi, trừ khi đã tắt trong Setting. Tài khoản DRES điền ở **Cấu hình DRES** và lưu vào `.env`.
-- Nhấn `?` để xem đủ phím tắt. Khi thi, vào Setting → **Dùng cấu hình thi**.
+| Hiện tượng | Cách xử lý |
+|---|---|
+| `python` không chạy hoặc mở Microsoft Store | Cài lại Python 3.12, tick **Add python.exe to PATH**, rồi mở cửa sổ PowerShell mới |
+| Không tìm thấy `.venv\Scripts\python.exe` hoặc `.\tools\setup.bat` | Đang đứng sai thư mục: `cd` vào thư mục `Aries`. Đúng thư mục mà vẫn lỗi thì chạy lại `setup.bat` |
+| `Chưa đăng nhập Hugging Face` | Làm lại bước 2 của phần Cài đặt |
+| Tải dữ liệu bị ngắt hoặc báo `429` | Chạy lại đúng lệnh đó, file đã tải được giữ |
+| `CUDA out of memory` | Đóng chương trình khác đang dùng GPU rồi chạy lại |
+| Hiện `UserWarning: Recommended: pip install sacremoses` | Chỉ là cảnh báo, bỏ qua |
+| `benchmark120.py` dừng vì `run-id` đã có | Đổi tên sau `--run-id`, ví dụ `v3-rule-2` |
 
 ## Cấu trúc
 
@@ -213,7 +313,21 @@ Mỗi file tự chuyển về gốc repo rồi gọi một lệnh Python/Node, n
 
 Chạy `tools\run_app.bat` và chọn chế độ dùng cho **Tách đề** và **Tìm ảnh**.
 
-- `1` dùng Qwen 4B local. App dùng llama.cpp đang chạy trên cổng `8081` hoặc tự khởi động từ thư mục `.cache/ai-parser/`. Có thể chỉ định đường dẫn qua `ARIES_SLM_SERVER`, `ARIES_SLM_MODEL` và cổng qua `ARIES_SLM_PORT`.
+- `1` dùng Qwen 4B local. Trước lần đầu, tải model (khoảng 2,5 GB) và llama.cpp vào `.cache\ai-parser\`:
+
+  ```powershell
+  .venv\Scripts\hf.exe download bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf --local-dir .cache\ai-parser
+  ```
+
+  ```powershell
+  Invoke-WebRequest https://github.com/ggml-org/llama.cpp/releases/download/b13815/llama-b13815-bin-win-vulkan-x64.zip -OutFile llama.zip
+  ```
+
+  ```powershell
+  Expand-Archive llama.zip -DestinationPath .cache\ai-parser\llama.cpp
+  ```
+
+  App tự khởi động Qwen, hoặc dùng llama.cpp đang chạy sẵn trên cổng `8081`. Đã có sẵn file ở nơi khác thì chỉ đường dẫn qua `ARIES_SLM_SERVER`, `ARIES_SLM_MODEL`; đổi cổng qua `ARIES_SLM_PORT`.
 - `2` dùng OpenAI `gpt-6.2-sol`. Sao chép `.env.openai.example` thành `.env.openai` ở gốc repo và điền giá trị `OPENAI_API_KEY`. Trình tách đề gửi văn bản đã đánh số đoạn đến OpenAI.
 - `3` dùng OpenAI với cùng cấu hình API để viết lại theo metadata, gợi ý nhãn người và lọc cứng theo màu áo tách được. Nếu chưa có `metadata/metadata.json`, hãy chạy `.venv\Scripts\python.exe retrieval\build_metadata.py` sau khi chuẩn bị dữ liệu.
 

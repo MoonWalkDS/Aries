@@ -9,16 +9,15 @@
 | Nguyễn Bảo Long | 24521002 |
 | Nguyễn Minh Quốc | 25521539 |
 
-> Nhánh `main` có cùng mã nguồn với [`v4`](https://github.com/MoonWalkDS/Aries/tree/v4), bản mới nhất. Muốn chạy phiên bản khác thì mở nhánh tương ứng dưới đây.
+> Nhánh `main` có cùng mã nguồn với [`v3`](https://github.com/MoonWalkDS/Aries/tree/v3), bản mới nhất. Muốn chạy phiên bản khác thì mở nhánh tương ứng dưới đây.
 
 | Phiên bản | Nội dung |
 |---|---|
 | [`v1`](https://github.com/MoonWalkDS/Aries/tree/v1) | Tách đề theo luật, xếp hạng ba lớp |
 | [`v2`](https://github.com/MoonWalkDS/Aries/tree/v2) | Tách đề bằng Qwen 4B, YOLO26x, ghép người bằng Hungarian |
-| [`v3`](https://github.com/MoonWalkDS/Aries/tree/v3) | Bộ xếp hạng của `v1`, thêm tách đề bằng Qwen 4B hoặc OpenAI |
-| [`v4`](https://github.com/MoonWalkDS/Aries/tree/v4) | **Bản mới nhất:** giao diện cải tiến, xếp hạng như `v3` |
+| [`v3`](https://github.com/MoonWalkDS/Aries/tree/v3) | **Bản mới nhất:** bộ xếp hạng của `v1`, thêm tách đề bằng Qwen 4B hoặc OpenAI |
 
-Mỗi nhánh có README hướng dẫn riêng.
+Cả ba phiên bản dùng chung giao diện web. Mỗi nhánh có README hướng dẫn riêng.
 
 **Bài toán:** cho một câu mô tả tiếng Việt, tìm đúng ảnh trong 5.000 ảnh camera bếp của bộ Castle5000, rồi nộp đáp án lên
 hệ thống thi DRES.
@@ -31,7 +30,7 @@ hệ thống thi DRES.
 - Xem từng frame trên dòng thời gian của cả giờ.
 - Kéo đề và nộp bài lên DRES.
 
-**Đọc phần nào:** [Cài đặt](#cài-đặt) → [Mở ứng dụng và thi](#mở-ứng-dụng-và-thi) → [Bốn lệnh chính](#bốn-lệnh-chính) (index, truy vấn, đánh giá, demo) →
+**Thứ tự đọc:** [Cài đặt](#cài-đặt) → [Mở ứng dụng và thi](#mở-ứng-dụng-và-thi) → [Bốn lệnh chính](#bốn-lệnh-chính) (index, truy vấn, đánh giá, demo) →
 [Lỗi thường gặp](#lỗi-thường-gặp).
 
 ## Yêu cầu
@@ -56,10 +55,10 @@ huggingface_hub 2.8.0, sentencepiece 0.2.3. Danh sách đầy đủ ở `require
    python --version
    ```
 
-3. Tải mã nguồn của bản `v4` rồi vào thư mục vừa tải:
+3. Tải mã nguồn của bản `v3` rồi vào thư mục vừa tải:
 
    ```powershell
-   git clone --branch v4 https://github.com/MoonWalkDS/Aries.git
+   git clone --branch v3 https://github.com/MoonWalkDS/Aries.git
    ```
 
    ```powershell
@@ -125,7 +124,7 @@ data/
 
 ## Mở ứng dụng và thi
 
-Làm phần này sau khi [cài đặt](#cài-đặt) xong. Giao diện của cả bốn phiên bản giống nhau.
+Làm phần này sau khi [cài đặt](#cài-đặt) xong. Giao diện của cả ba phiên bản giống nhau.
 
 ### Bước 1. Mở ứng dụng
 
@@ -229,12 +228,12 @@ Cả bốn lệnh dưới đây dùng cách tách đề theo luật (`rule`), n�
 ### 3. Đánh giá
 
 ```powershell
-.venv\Scripts\python.exe retrieval\benchmark120.py --run-id v4-rule
+.venv\Scripts\python.exe retrieval\benchmark120.py --run-id v3-rule
 ```
 
 - **Đầu vào:** 120 truy vấn kèm đáp án trong `retrieval/benchmark120.jsonl`.
 - **Đầu ra:** `logs/<run-id>/` gồm `config.json` (lệnh, commit, máy chạy), `queries.jsonl` (top 20, hạng đúng, thời gian, lỗi
-  của từng câu) và `summary.json`. Lệnh dừng nếu `run-id` đã có, để không ghi đè log cũ: chạy lần nữa thì đổi tên, ví dụ `--run-id v4-rule-2`.
+  của từng câu) và `summary.json`. Lệnh dừng nếu `run-id` đã có, để không ghi đè log cũ: chạy lần nữa thì đổi tên, ví dụ `--run-id v3-rule-2`.
 - **Mong đợi:** chạy khoảng 4 phút trên máy đo, ra kết quả sau:
 
   | Hit@1 | Hit@5 | Hit@10 | Hit@20 | MRR@20 | Trung vị mỗi câu |
@@ -266,7 +265,7 @@ $env:ARIES_QUERY_PARSER = "rule"; .venv\Scripts\python.exe retrieval\web_app.py
 | Tải dữ liệu bị ngắt hoặc báo `429` | Chạy lại đúng lệnh đó, file đã tải được giữ |
 | `CUDA out of memory` | Đóng chương trình khác đang dùng GPU rồi chạy lại |
 | Hiện `UserWarning: Recommended: pip install sacremoses` | Chỉ là cảnh báo, bỏ qua |
-| `benchmark120.py` dừng vì `run-id` đã có | Đổi tên sau `--run-id`, ví dụ `v4-rule-2` |
+| `benchmark120.py` dừng vì `run-id` đã có | Đổi tên sau `--run-id`, ví dụ `v3-rule-2` |
 
 ## Cấu trúc
 
@@ -342,7 +341,7 @@ Ngay dưới ô đề, mỗi cụm người, nhóm, cảnh là một dòng sửa
 
 Menu này không có cách tách theo luật. Để dùng cách đó, chạy lệnh ở mục [Demo](#4-demo).
 
-## Truy vấn hoạt động thế nào
+## Cách xử lý truy vấn
 
 Thiết kế chi tiết: `docs/retrieval-design.md`. Code: `retrieval/search_engine.py`, mỗi lớp là một hàm.
 
@@ -371,7 +370,7 @@ In bảng Recall@K (số chính: cửa sổ ±3 khung cùng giờ) và ghi `sear
 Chỉ cần khi có ảnh mới hoặc muốn làm lại nhãn. Các bước GPU nặng chạy trên Kaggle/Colab; máy 6 GB không đủ cho VLM.
 Mọi lệnh chạy ở gốc repo bằng `.venv\Scripts\python.exe`.
 
-| Bước | Lệnh | Ở đâu |
+| Bước | Lệnh | Nơi chạy |
 |---|---|---|
 | 1. Đóng gói mã nguồn | `labeling\pipeline\main.py bundle code` → `data/castle_code.zip` | local |
 | 2. Embedding, crop người/vùng, vòng gợi ý, gộp | notebook `labeling/pipeline/notebooks/castle_enrich_cloud.ipynb` (chạy `pipeline`, rồi `bundle pack`) | Kaggle/Colab |

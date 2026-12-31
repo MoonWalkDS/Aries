@@ -1,6 +1,6 @@
 """Đánh giá trên 120 truy vấn (benchmark120.jsonl), chấm đúng ID ảnh, ghi log từng truy vấn.
 
-    .venv/Scripts/python.exe retrieval/benchmark120.py --run-id v4-rule
+    .venv/Scripts/python.exe retrieval/benchmark120.py --run-id v3-rule
 Ghi logs/<run-id>/: config.json (lệnh, commit, máy chạy), queries.jsonl (top 20, hạng đúng, thời gian, lỗi), summary.json.
 Mỗi câu có một đáp án nên Hit@K bằng Recall@K. Thời gian gồm tách đề và xếp hạng, không gồm nạp model.
 """

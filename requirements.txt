@@ -13,7 +13,7 @@ python-dotenv>=1.0
 requests>=2.31
 
 # --- model (SigLIP2, RT-DETR, opus-mt) ---
-torch>=2.3
+torch>=2.3,<2.12           # bản mới hơn không đọc được file model dịch opus-mt-vi-en
 open_clip_torch>=2.31      # SigLIP2 cần >= 2.31
 transformers>=4.44
 sentencepiece>=0.2         # tokenizer của opus-mt-vi-en

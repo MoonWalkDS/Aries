@@ -279,6 +279,9 @@ tương đương, bớt khoảng 1,6 GB bộ nhớ GPU. Sau đó chạy:
 Kết quả được chấm theo đúng ID ảnh, mỗi câu một đáp án. Trên máy đo, lần đầu mất khoảng 25 phút (trung vị khoảng 12 giây mỗi câu), phần lớn
 là thời gian Qwen tách đề. Qwen đã tách câu nào thì lưu cache câu đó, nên lần chạy sau chỉ khoảng 1 phút.
 
+Kết quả từng câu của `v1`, `v2` và `v3` nằm trong [`ket-qua-3-phien-ban/`](ket-qua-3-phien-ban/). Ở đó `v3` tách đề bằng GPT-6 nên
+điểm khác với `v3` tách đề theo luật (Hit@20 .5917 so với .6333; MRR@20 .3424 so với .3268).
+
 ### 4. Demo
 
 ```powershell
@@ -305,6 +308,7 @@ là thời gian Qwen tách đề. Qwen đã tách câu nào thì lưu cache câu
 ## Cấu trúc
 
 ```
+ket-qua-3-phien-ban/     kết quả chạy 120 câu của v1, v2, v3 (v3 tách đề bằng GPT-6), kèm log từng câu
 notebooks/               mã nguồn 11 notebook đã chạy trên Kaggle, xem notebooks/README.md
 labeling/                HỆ THỐNG GÁN NHÃN: sinh dữ liệu cho truy vấn
   config.yaml              đường dẫn, ngưỡng, model (đường dẫn tính từ labeling/; dữ liệu ở ../data)

@@ -81,7 +81,7 @@ không phải chế độ OpenAI có sẵn trong app.
 | Cách tách | Nơi chạy | Khi gặp lỗi |
 |---|---|---|
 | Theo luật (`rule`) | Trên máy, không cần model | Không áp dụng |
-| Qwen 4B (`slm`) | Trên máy, qua llama.cpp | Tự dùng kết quả của luật |
+| Qwen 4B (`slm`) | Trên máy, qua llama.cpp | Tự dùng kết quả của luật, có báo trên trang |
 | OpenAI (`openai`) | Gửi các đoạn của đề tới OpenAI | Lỗi API: báo trên trang. Kết quả sai định dạng: dùng luật |
 | OpenAI + metadata | Như trên | Lỗi API: báo trên trang. Kết quả sai định dạng: dùng luật |
 

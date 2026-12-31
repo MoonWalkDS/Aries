@@ -127,6 +127,7 @@ def load_teacher(path: Path) -> dict[str, dict]:
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")
     records = [json.loads(line) for line in open(EXPORTS / "castle_dataset.jsonl", encoding="utf-8")]
     captions = {}
     cap_file = EXPORTS / "caption" / "captions.jsonl"

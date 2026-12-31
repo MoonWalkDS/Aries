@@ -244,6 +244,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     try:
         filter_mode = resolve_filter_mode()
     except ValueError as exc:

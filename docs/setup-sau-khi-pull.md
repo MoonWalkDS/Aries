@@ -39,7 +39,7 @@ Không cần chỉnh `.gitignore` để chạy; chỉ cần hiểu rằng **các
 
 ### Phải tự chuẩn bị
 
-| Mục | Đường dẫn mong đợi | Lấy ở đâu | Bắt buộc? |
+| Mục | Đường dẫn mong đợi | Nguồn | Bắt buộc? |
 |---|---|---|---|
 | Môi trường Python | `.venv/` | `tools\setup.bat` | Có |
 | Cấu hình local | `.env` | `copy .env.example .env`, rồi điền | Có |

@@ -298,7 +298,7 @@ function whoPanel(u) {
       : `Cụm ${c}${info?.label ? ` (${info.label})` : ''} · ${info?.size ?? '?'} crop · giống ${id.sim != null ? Math.round(id.sim * 100) : '?'}%${id.name ? '' : ' · chưa đặt tên'}`;
   const a = u.attributes;
   return h('div', { class: 'who' },
-    h('div', { class: 'p-kind' }, 'Là ai'),
+    h('div', { class: 'p-kind' }, 'Danh tính'),
     h('div', { class: 'muted small' }, where),
     h('div', { class: 'other-row' }, input, h('datalist', { id: 'whoNames' }, (META.identity?.names || []).map((n) => h('option', { value: n }))),
       h('button', { class: 'btn', title: 'Điền số người kế tiếp chưa dùng (Người 01, Người 02...)', onclick: () => { input.value = nextNumberName(); input.focus(); } }, 'Số mới')),

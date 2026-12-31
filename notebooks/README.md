@@ -1,7 +1,7 @@
 # Các notebook đã chạy trên Kaggle
 
 Mã nguồn của 11 lần chạy gán nhãn và thử nghiệm trong tháng 11/2026, giữ nguyên như trên Kaggle để đối chiếu. Muốn chạy lại
-thì dùng hai notebook mẫu ở thư mục cha: `castle_enrich_cloud.ipynb` và `castle_vlm_review.ipynb`. Các file dưới đây viết cho
+thì dùng hai notebook mẫu trong [`labeling/pipeline/notebooks/`](../labeling/pipeline/notebooks/). Các file dưới đây viết cho
 cấu trúc thư mục cũ (`labeling_code.zip`) và cần dataset riêng tư trên Kaggle, nên không chạy được ngay.
 
 | File | Ngày chạy | Thời lượng | Nội dung |

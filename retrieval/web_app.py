@@ -247,6 +247,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     print("Đang nạp model (khoảng 1–2 phút)...")
     SEARCH = SearchEngine()
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)

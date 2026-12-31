@@ -16,6 +16,7 @@ from __future__ import annotations
 import csv
 import json
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -132,6 +133,7 @@ def build_index(records: list[dict], captions: dict, teacher: dict, models, out_
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")
     print("Đang nạp model (khoảng 1–2 phút) ...", flush=True)
     build_index(*load_sources(), EmbeddingModels())
 

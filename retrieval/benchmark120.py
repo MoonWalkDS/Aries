@@ -61,6 +61,7 @@ def evaluate(engine, rows, variant):
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
     parser.add_argument("--queries", default="data/runtime/benchmark120.jsonl")
     parser.add_argument("--out", default="data/runtime/benchmark120_results.jsonl")

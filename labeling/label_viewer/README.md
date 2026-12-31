@@ -4,7 +4,7 @@ Trang web chạy trên máy (localhost) để duyệt và sửa nhãn của 5000
 Các box nằm trên ảnh. Bấm vào box nào thì bảng nhãn của box đó mới hiện ra.
 
 Trang đọc và ghi trực tiếp các file trạng thái của pipeline trong `annotations/`. Đọc mục
-[Dữ liệu được ghi ở đâu](#7-dữ-liệu-được-ghi-ở-đâu) trước khi sửa nhãn lần đầu.
+[Vị trí lưu dữ liệu](#7-vị-trí-lưu-dữ-liệu) trước khi sửa nhãn lần đầu.
 
 ---
 
@@ -193,7 +193,7 @@ sẽ mở đúng chỗ đó.
 
 ---
 
-## 7. Dữ liệu được ghi ở đâu
+## 7. Vị trí lưu dữ liệu
 
 | Thao tác | File được ghi |
 |---|---|
@@ -225,7 +225,7 @@ sẽ mở đúng chỗ đó.
 
 ---
 
-## 7a. Người này là ai, ngoại hình, đồ vật
+## 7a. Danh tính, ngoại hình, đồ vật
 
 - **Đồ vật:** tích **Đồ vật** trên thanh trên (phím `V`) để hiện box đồ vật màu xanh ngọc do
   `python labeling/pipeline/main.py enrich objects` (RT-DETR: cup, bowl, bottle, knife...) và `enrich objects --owl` (OWLv2: nồi, chảo,

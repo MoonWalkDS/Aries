@@ -38,7 +38,7 @@ if not defined FILTER_MODE (
 )
 if not defined FILTER_MODE (
   echo Chọn chế độ lọc:
-  echo   1. Soft filtering - ảnh lệch bộ lọc tay chỉ bị trừ điểm
+  echo   1. Soft filtering - ảnh khớp bộ lọc tay được cộng điểm, không loại ảnh nào
   echo   2. Hard filtering - ảnh lệch bộ lọc tay bị loại hẳn
   choice /C 12 /N /M "Nhập 1 hoặc 2: "
   if errorlevel 3 exit /b 1

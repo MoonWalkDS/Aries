@@ -243,8 +243,19 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def open_server() -> ThreadingHTTPServer:
+    # Windows cho hai server dùng chung một cổng nếu bật reuse, nên mở web hai lần sẽ không báo gì.
+    ThreadingHTTPServer.allow_reuse_address = os.name != "nt"
+    try:
+        return ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError as exc:
+        raise SystemExit(f"Không mở được cổng {PORT}: {exc}\n"
+                         f"Có thể web đang mở ở cửa sổ khác: dùng cửa sổ đó, hoặc tắt nó rồi chạy lại.") from None
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    server = open_server()   # giữ cổng trước khi nạp model
     try:
         filter_mode = resolve_filter_mode()
     except ValueError as exc:
@@ -253,7 +264,6 @@ if __name__ == "__main__":
     print(f"Chế độ lọc: {filter_mode} ({ghi_chu})")
     print("Đang nạp model (khoảng 1–2 phút)...")
     SEARCH = SearchEngine(filter_mode=filter_mode)
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     print(f"Sẵn sàng: http://127.0.0.1:{PORT}  (Ctrl+C để tắt)")
     if "--no-browser" not in sys.argv:
         import webbrowser

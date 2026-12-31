@@ -22,7 +22,7 @@ echo [1/3] Test Python, mỗi dấu chấm là một test đã qua
 where node >nul 2>nul || (echo Không thấy Node.js: bỏ qua test giao diện và viewer. & exit /b 0)
 echo.
 echo [2/3] Test giao diện web
-node --test retrieval/tests/settings.test.js || exit /b 1
+node --test retrieval/tests/settings.test.js retrieval/tests/timeline.test.js retrieval/tests/trash.test.js || exit /b 1
 echo.
 echo [3/3] Test viewer
 if not exist "labeling\label_viewer\node_modules" (echo Chưa cài viewer: bỏ qua. & exit /b 0)

@@ -42,7 +42,7 @@ def final_to_ui_parsed(query: str, parsed: dict[str, Any], known_names: list[str
         count = None
     return {"sentences": [query], "names": names, "count": count, "count_min": min_count,
             "count_max": max_count, "people": people, "group": None, "scene": [], "edited": False,
-            **{key: parsed[key] for key in MANUAL_FILTERS if key in parsed}}
+            **{key: parsed[key] for key in (*MANUAL_FILTERS, "parser_fallback") if key in parsed}}
 
 
 def ui_to_final(edits: dict[str, Any], query: str, known_names: list[str]) -> dict[str, Any]:
@@ -162,7 +162,8 @@ class FinalSearchEngine:
             count = rule["count"]
             min_count = int(count) if count is not None else int(rule["count_min"])
             max_count = int(count) if count is not None else None
-            return {"persons": persons or [query], "min_count": min_count, "max_count": max_count}
+            return {"persons": persons or [query], "min_count": min_count, "max_count": max_count,
+                    "parser_fallback": ["server"]}
 
     def parse_only(self, query: str) -> dict[str, Any]:
         if not query.strip():

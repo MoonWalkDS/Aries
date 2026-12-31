@@ -1,4 +1,5 @@
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bm25_full as bm25  # noqa: E402
 import final_config as cfg  # noqa: E402
 import final_pipeline as pipeline  # noqa: E402
-from final_search import final_to_ui_parsed, matches_manual_filters, suppress_neighbors, ui_to_final  # noqa: E402
+from final_search import FinalSearchEngine, final_to_ui_parsed, matches_manual_filters, suppress_neighbors, ui_to_final  # noqa: E402
 
 
 def test_normalize_image_id():
@@ -48,6 +49,16 @@ def test_final_to_ui_and_ui_to_final_roundtrip():
     assert ui["count"] == 2 and ui["count_min"] == 2 and ui["names"] == ["Linh"]
     edits = {"count": 2, "count_min": 2, "names": [], "people": ui["people"], "group": None, "scene": []}
     assert ui_to_final(edits, "thầy Linh áo xanh và một người khác", ["Linh"]) == final
+
+
+def test_parser_failure_is_reported_to_ui(monkeypatch):
+    def fail(*args):
+        raise ConnectionError("offline")
+
+    monkeypatch.setattr("final_search.parse_cached", fail)
+    engine = object.__new__(FinalSearchEngine)
+    engine.known_names, engine._parse_cache, engine._parser, engine._lock = [], {}, None, nullcontext()
+    assert engine.parse_only("Một người mở tủ lạnh.")["parser_fallback"] == ["server"]
 
 
 def test_ui_to_final_honors_count_range():

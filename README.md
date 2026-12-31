@@ -102,7 +102,8 @@ không phải chế độ OpenAI có sẵn trong app.
 - Windows 10/11, Python 3.12. Node.js 18+ chỉ cần khi mở viewer nhãn hoặc chạy test giao diện.
 - Khoảng 25 GB đĩa trống cho thư viện, model và dữ liệu.
 - GPU NVIDIA. Số đo dưới đây chạy trên RTX 4050 Laptop 6 GB. Máy không có GPU: đặt `FINAL_EMBED_DEVICE=cpu` và
-  `FINAL_LLAMA_N_GPU_LAYERS=0` trong `.env`; nhóm chưa đo trường hợp này.
+  `FINAL_LLAMA_N_GPU_LAYERS=0` trong `.env`. Chạy thử trên cùng máy khi tắt GPU, mở sẵn Qwen với `-ngl 0`: mở web khoảng 21 giây, mỗi lần tìm
+  4–7 giây. Lần thử này dùng chỉ mục người tạo sẵn bằng GPU; chưa đo thời gian quét 5.000 ảnh lần đầu bằng CPU.
 - Mạng để tải model ở bước 4 của phần Cài đặt (khoảng 7 GB).
 - Tài khoản Hugging Face miễn phí. Dataset [`DS314/img314`](https://huggingface.co/datasets/DS314/img314) công khai, không cần xin quyền.
 

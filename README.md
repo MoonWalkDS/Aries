@@ -21,10 +21,10 @@ hệ thống thi DRES.
 - Kéo đề và nộp bài lên DRES.
 
 **Phiên bản:** mỗi phiên bản nằm trên một nhánh. `v1` tách đề theo luật; `v2` dùng Qwen 4B, YOLO26x và ghép người bằng
-Hungarian; `v3` (bản này) dùng lại bộ xếp hạng của `v1` và thêm tách đề bằng Qwen 4B hoặc OpenAI; `v4` cải tiến giao diện của `v3`,
-không đổi cách xếp hạng. Cả bốn phiên bản dùng chung giao diện web của `v4`.
+Hungarian; `v3` (bản này) dùng lại bộ xếp hạng của `v1` và thêm tách đề bằng Qwen 4B hoặc OpenAI.
+Cả ba phiên bản dùng chung giao diện web.
 
-**Đọc phần nào:** [Cài đặt](#cài-đặt) → [Mở ứng dụng và thi](#mở-ứng-dụng-và-thi) → [Bốn lệnh chính](#bốn-lệnh-chính) (index, truy vấn, đánh giá, demo) →
+**Thứ tự đọc:** [Cài đặt](#cài-đặt) → [Mở ứng dụng và thi](#mở-ứng-dụng-và-thi) → [Bốn lệnh chính](#bốn-lệnh-chính) (index, truy vấn, đánh giá, demo) →
 [Lỗi thường gặp](#lỗi-thường-gặp).
 
 ## Yêu cầu
@@ -118,7 +118,7 @@ data/
 
 ## Mở ứng dụng và thi
 
-Làm phần này sau khi [cài đặt](#cài-đặt) xong. Giao diện của cả bốn phiên bản giống nhau.
+Làm phần này sau khi [cài đặt](#cài-đặt) xong. Giao diện của cả ba phiên bản giống nhau.
 
 ### Bước 1. Mở ứng dụng
 
@@ -335,7 +335,7 @@ Ngay dưới ô đề, mỗi cụm người, nhóm, cảnh là một dòng sửa
 
 Menu này không có cách tách theo luật. Để dùng cách đó, chạy lệnh ở mục [Demo](#4-demo).
 
-## Truy vấn hoạt động thế nào
+## Cách xử lý truy vấn
 
 Thiết kế chi tiết: `docs/retrieval-design.md`. Code: `retrieval/search_engine.py`, mỗi lớp là một hàm.
 
@@ -364,7 +364,7 @@ In bảng Recall@K (số chính: cửa sổ ±3 khung cùng giờ) và ghi `sear
 Chỉ cần khi có ảnh mới hoặc muốn làm lại nhãn. Các bước GPU nặng chạy trên Kaggle/Colab; máy 6 GB không đủ cho VLM.
 Mọi lệnh chạy ở gốc repo bằng `.venv\Scripts\python.exe`.
 
-| Bước | Lệnh | Ở đâu |
+| Bước | Lệnh | Nơi chạy |
 |---|---|---|
 | 1. Đóng gói mã nguồn | `labeling\pipeline\main.py bundle code` → `data/castle_code.zip` | local |
 | 2. Embedding, crop người/vùng, vòng gợi ý, gộp | notebook `labeling/pipeline/notebooks/castle_enrich_cloud.ipynb` (chạy `pipeline`, rồi `bundle pack`) | Kaggle/Colab |

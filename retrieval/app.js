@@ -155,7 +155,7 @@ async function search(parsed) {
   st.all = r.results || []; st.page = 0; st.trashKey = trashKey;
   applyTrash();
   st.why = Object.fromEntries(st.all.map((x) => [x.id, x.explain || {}]));
-  renderEditor(); renderInfo(); render();
+  renderEditor(); renderInfo(); render(); warnFallback();
 }
 
 // Nút "Tách đề": chỉ tách đề để sửa trước; xong bấm "Tìm lại" (hoặc Tìm để tách lại từ đầu).
@@ -167,12 +167,19 @@ async function parseOnly() {
   st.lastQuery = q; st.parsed = r.parsed || null; st.edited = false; st.english = []; st.layers = [];
   $('info').textContent = '';
   if (S.get('ui.compact')) { S.set('ui.compact', false); applyLook(); }   // đang thu gọn thì không thấy form sửa
-  renderEditor(true); renderInfo();
+  renderEditor(true); renderInfo(); warnFallback();
   toast('Đã tách đề. Sửa nếu cần rồi bấm "Tìm lại".', '', 3500);
 }
 
 function countBounds(parsed) {
   return parsed.count_filter ?? [parsed.count ?? (parsed.count_min || null), parsed.count ?? parsed.count_max ?? null];
+}
+
+// Mô hình tách đề hỏng thì máy chủ tự tách theo luật: báo một lần, tới khi mô hình chạy lại được mới báo tiếp.
+function warnFallback() {
+  const failed = (st.parsed?.parser_fallback || []).some((x) => x === 'server' || x === 'response');
+  if (failed && !st.parserFailed) toast('Mô hình tách đề không phản hồi. Đề này được tách theo luật.', 'bad', 8000);
+  if (!st.edited) st.parserFailed = failed;
 }
 
 function renderInfo() {

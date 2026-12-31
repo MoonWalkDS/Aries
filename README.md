@@ -21,7 +21,7 @@
 
 ## Mục lục
 
-- **Tìm hiểu:** [Phiên bản này](#phiên-bản-này) · [Kiến trúc](#kiến-trúc)
+- **Tìm hiểu:** [Phiên bản này](#phiên-bản-này) · [Kiến trúc](#kiến-trúc) · [Ví dụ đầu vào/đầu ra](#ví-dụ-đầu-vàođầu-ra)
 - **Chạy thử:** [Yêu cầu](#yêu-cầu) · [Cài đặt](#cài-đặt) · [Mở ứng dụng và thi](#mở-ứng-dụng-và-thi) · [Lỗi thường gặp](#lỗi-thường-gặp)
 - **Bốn lệnh chính:** [Tạo index](#1-tạo-index) · [Truy vấn](#2-truy-vấn) · [Đánh giá](#3-đánh-giá) · [Demo](#4-demo)
 - **Tra cứu:** [Cấu trúc](#cấu-trúc) · [Các file .bat](#các-file-bat) · [Nhật ký buổi thi](#nhật-ký-buổi-thi) · [Pipeline gán nhãn](#chạy-lại-pipeline-gán-nhãn-từ-ảnh-gốc)
@@ -96,6 +96,32 @@ không phải chế độ OpenAI có sẵn trong app.
   độ khớp trên toàn bộ ảnh.
 - **BM25** tìm trên mô tả người, vật thể, caption và mô tả của thầy.
 - Các tham số nằm trong `.env` (`FINAL_*`). Trong form tách đề, **Giới tính** và **+ cảnh** chưa ảnh hưởng tới kết quả của `v2`.
+
+## Ví dụ đầu vào/đầu ra
+
+**Đầu vào:** một câu mô tả ảnh bằng tiếng Việt.
+
+```
+Một người đang mở tủ lạnh trong bếp.
+```
+
+**Đầu ra:** danh sách ảnh xếp từ khớp nhất. Trên web, mỗi ảnh có hạng, ID và nút **Nộp**:
+
+<p align="center">
+  <img src="docs/figures/ui-example.jpg" alt="Giao diện web: ô nhập câu truy vấn ở trên, phần tách đề ở giữa, hai ảnh khớp nhất là 15_2393 và 11_2046 ở dưới." width="820">
+</p>
+
+Cùng câu đó chạy bằng [lệnh truy vấn](#2-truy-vấn) thì in hạng, ID ảnh và điểm:
+
+```
+  1  15_2393  0.231
+  2  11_2046  0.226
+  3  19_100  0.217
+  4  12_981  0.211
+  5  12_2254  0.210
+```
+
+Đầu vào và đầu ra của từng lệnh nằm ở mục [Bốn lệnh chính](#bốn-lệnh-chính). Ví dụ này tách đề bằng Qwen 4B.
 
 ## Yêu cầu
 

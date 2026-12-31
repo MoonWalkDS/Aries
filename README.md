@@ -21,7 +21,7 @@
 
 ## Mục lục
 
-- **Tìm hiểu:** [Phiên bản này](#phiên-bản-này) · [Kiến trúc](#kiến-trúc)
+- **Tìm hiểu:** [Phiên bản này](#phiên-bản-này) · [Kiến trúc](#kiến-trúc) · [Ví dụ đầu vào/đầu ra](#ví-dụ-đầu-vàođầu-ra)
 - **Chạy thử:** [Yêu cầu](#yêu-cầu) · [Cài đặt](#cài-đặt) · [Mở ứng dụng và thi](#mở-ứng-dụng-và-thi) · [Lỗi thường gặp](#lỗi-thường-gặp)
 - **Bốn lệnh chính:** [Tạo index](#1-tạo-index) · [Truy vấn](#2-truy-vấn) · [Đánh giá](#3-đánh-giá) · [Demo](#4-demo)
 - **Tra cứu:** [Chọn cách tách đề](#chọn-cách-tách-đề) · [Cấu trúc](#cấu-trúc) · [Các file .bat](#các-file-bat) · [Nhật ký buổi thi](#nhật-ký-buổi-thi) · [Pipeline gán nhãn](#chạy-lại-pipeline-gán-nhãn-từ-ảnh-gốc)
@@ -109,6 +109,32 @@ không phải chế độ OpenAI có sẵn trong app.
 - **Lớp 2** tìm cách ghép có tổng điểm cao nhất. Trong điểm ghép, ảnh cắt từng người nhân 3,0, sai giới tính trừ 2, khớp từ khóa hành động
   cộng 1, đúng tên cộng 10. Người trong đề không ghép được ai nhận -1,5, nên detector bỏ sót một người không làm mất ảnh.
 - **Thứ tự cuối:** ảnh qua lớp 3 đứng trước, rồi tới ảnh dừng ở lớp 2, cuối cùng là các ảnh còn lại.
+
+## Ví dụ đầu vào/đầu ra
+
+**Đầu vào:** một câu mô tả ảnh bằng tiếng Việt.
+
+```
+Một người đang mở tủ lạnh trong bếp.
+```
+
+**Đầu ra:** danh sách ảnh xếp từ khớp nhất. Trên web, mỗi ảnh có hạng, ID và nút **Nộp**:
+
+<p align="center">
+  <img src="docs/figures/ui-example.jpg" alt="Giao diện web: ô nhập câu truy vấn ở trên, phần tách đề ở giữa, hai ảnh khớp nhất là 12_823 và 16_2017 ở dưới." width="820">
+</p>
+
+Cùng câu đó chạy bằng [lệnh truy vấn](#2-truy-vấn) thì in hạng, ID ảnh và điểm:
+
+```
+  1  12_823  22.418
+  2  16_2017  21.641
+  3  12_831  21.514
+  4  16_2019  20.941
+  5  16_2018  20.854
+```
+
+Đầu vào và đầu ra của từng lệnh nằm ở mục [Bốn lệnh chính](#bốn-lệnh-chính). Ví dụ này tách đề theo luật.
 
 ## Yêu cầu
 

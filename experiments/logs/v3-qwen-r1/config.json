@@ -1,0 +1,18 @@
+{
+  "run_id": "v3-qwen-r1",
+  "command": [
+    "eval120/run_v3_qwen.py",
+    "Aries-v3",
+    "v3-qwen-r1"
+  ],
+  "commit": "d34d5a43f520094b89ea8d0a7b6f7cf27aaecf3d",
+  "dirty": "",
+  "parser": "slm",
+  "slm_model": "Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+  "slm_gpu_layers": 99,
+  "translation_rev": "c8d2853e77f5fae31124d993e0b35176b1c8914e",
+  "started": "2026-12-30T22:14:25+07:00",
+  "python": "3.12.10",
+  "torch": "2.11.0+cu128",
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"
+}

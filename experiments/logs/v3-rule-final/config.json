@@ -1,0 +1,17 @@
+{
+  "run_id": "v3-rule-final",
+  "command": [
+    "experiments/benchmark120.py",
+    "--run-id",
+    "v3-rule-final"
+  ],
+  "parser": "rule",
+  "commit": "2818d6d5f5a2facc1b0867fda929f4265fad0753",
+  "uncommitted": "D  retrieval/benchmark120.jsonl\nD  retrieval/benchmark120.py\n M retrieval/tests/test_benchmark120.py",
+  "exports": "data/exports",
+  "translation_revision": "c8d2853e77f5fae31124d993e0b35176b1c8914e",
+  "started": "2026-12-31T21:42:03+07:00",
+  "python": "3.12.10",
+  "torch": "2.11.0+cu128",
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"
+}

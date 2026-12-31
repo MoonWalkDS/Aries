@@ -241,6 +241,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     from ai_parser.query_pipeline import LlamaServerParser
 
     selected_parser = os.environ.get("ARIES_QUERY_PARSER")

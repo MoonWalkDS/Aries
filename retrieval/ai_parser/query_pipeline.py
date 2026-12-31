@@ -64,6 +64,9 @@ class LlamaServerParser:
     def start(self):
         if self.is_up():
             return
+        for path in (config.LLAMA_SERVER_EXE, config.PARSER_MODEL):
+            if not path.exists():
+                raise RuntimeError(f"Thiếu file {path}. Tải theo mục Chọn cách tách đề trong README, hoặc chọn 4 (theo luật).")
         cmd = [
             str(config.LLAMA_SERVER_EXE),
             "-m", str(config.PARSER_MODEL),
@@ -129,7 +132,7 @@ class LlamaServerParser:
                 content = r.json()["choices"][0]["message"]["content"]
                 obj = json.loads(content)
                 if not isinstance(obj, dict):
-                    raise ValueError("K?t qu? t?ch ?? ph?i l? m?t object JSON.")
+                    raise ValueError("Kết quả tách đề phải là một object JSON.")
                 return obj
             except Exception:
                 if attempt == 2:

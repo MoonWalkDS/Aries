@@ -22,7 +22,7 @@ def api_key() -> str:
     values = dotenv_values(KEY_FILE, encoding="utf-8-sig", interpolate=False)
     key = (values.get("OPENAI_API_KEY") or "").strip() or os.getenv("OPENAI_API_KEY", "").strip()
     if not key:
-        raise OpenAIQueryError("Thiếu OPENAI_API_KEY. Dán key vào file .env.openai ở thư mục gốc v3.")
+        raise OpenAIQueryError("Thiếu OPENAI_API_KEY. Sao chép .env.openai.example thành .env.openai ở gốc repo rồi điền key.")
     return key
 
 

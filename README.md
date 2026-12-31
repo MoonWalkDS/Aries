@@ -213,7 +213,7 @@ Cách nhanh nhất, không cần Qwen hay API key:
 $env:ARIES_QUERY_PARSER = "rule"; .venv\Scripts\python.exe retrieval\web_app.py
 ```
 
-Muốn tách đề bằng Qwen 4B hoặc OpenAI thì chuẩn bị như mục [Chọn cách tách đề](#chọn-cách-tách-đề), rồi chạy lệnh sau và nhấn `1`, `2` hoặc `3`:
+Muốn tách đề bằng Qwen 4B hoặc OpenAI thì chuẩn bị như mục [Chọn cách tách đề](#chọn-cách-tách-đề), rồi chạy lệnh sau và nhấn `1`, `2` hoặc `3` (nhấn `4` là tách theo luật, như lệnh trên):
 
 ```powershell
 .\tools\run_app.bat
@@ -335,7 +335,7 @@ $env:ARIES_QUERY_PARSER = "rule"; .venv\Scripts\python.exe retrieval\web_app.py
 - **Mong đợi:** in `Sẵn sàng: http://127.0.0.1:8314` và tự mở trình duyệt. Nhấn `Ctrl+C` để tắt.
 - **Đầu ra:** nhật ký tìm và nộp ở `data/runtime/search_logs/searches.jsonl`.
 - Không có tài khoản DRES vẫn tìm ảnh được: đóng hộp **Cấu hình DRES**, gõ đề rồi bấm **Tìm**.
-- Để chạy với Qwen 4B hoặc OpenAI, dùng `.\tools\run_app.bat`.
+- `.\tools\run_app.bat` cũng mở trang này và cho chọn cách tách đề: Qwen 4B, OpenAI hoặc theo luật.
 
 ## Lỗi thường gặp
 
@@ -421,10 +421,9 @@ Chạy `tools\run_app.bat` và chọn chế độ dùng cho **Tách đề** và 
   App tự khởi động Qwen, hoặc dùng llama.cpp đang chạy sẵn trên cổng `8081`. Đã có sẵn file ở nơi khác thì chỉ đường dẫn qua `ARIES_SLM_SERVER`, `ARIES_SLM_MODEL`; đổi cổng qua `ARIES_SLM_PORT`.
 - `2` dùng OpenAI `gpt-6.2-sol`. Sao chép `.env.openai.example` thành `.env.openai` ở gốc repo và điền giá trị `OPENAI_API_KEY`. Trình tách đề gửi văn bản đã đánh số đoạn đến OpenAI.
 - `3` dùng OpenAI với cùng cấu hình API để viết lại theo metadata, gợi ý nhãn người và lọc cứng theo màu áo tách được. Nếu chưa có `metadata/metadata.json`, hãy chạy `.venv\Scripts\python.exe retrieval\build_metadata.py` sau khi chuẩn bị dữ liệu.
+- `4` tách theo luật, chạy ngay sau khi có dữ liệu.
 
 Ngay dưới ô đề, mỗi cụm người, nhóm, cảnh là một dòng sửa được tại chỗ; sửa xong bấm **Tìm lại** hoặc `Enter`. Ở đó bạn có thể nhập giờ ghi hình (`09` hoặc `09-11`), đặt số người tối thiểu và tối đa, chọn các nhãn phải có trong ảnh và gán một nhãn cho từng cụm người. Ô khung giờ để trống mặc định.
-
-Menu này không có cách tách theo luật. Để dùng cách đó, chạy lệnh ở mục [Demo](#4-demo).
 
 ## Nhật ký buổi thi
 

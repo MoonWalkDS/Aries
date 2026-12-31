@@ -1,4 +1,4 @@
-"""Tải / đẩy dữ liệu của repo từ dataset riêng tư trên Hugging Face.
+"""Tải / đẩy dữ liệu của repo từ dataset công khai trên Hugging Face.
 
     python tools/huggingface_data.py download                     # hỏi cách lấy ảnh gốc
     python tools/huggingface_data.py download --images download   # tải cả 5.000 ảnh gốc
@@ -93,7 +93,7 @@ def _login_or_exit(api: HfApi) -> None:
     try:
         api.whoami()
     except Exception:  # noqa: BLE001 - chưa đăng nhập, token sai, mất mạng: đều cần người dùng xử lý
-        print(f"Chưa đăng nhập Hugging Face, hoặc token không có quyền đọc {REPO} (repo riêng tư).\n"
+        print("Chưa đăng nhập Hugging Face, hoặc token đã hết hạn.\n"
               "Chạy lệnh sau rồi dán token (Settings > Access Tokens trên huggingface.co):\n\n"
               "    .venv\\Scripts\\hf.exe auth login\n\n"
               "Hoặc đặt biến môi trường HF_TOKEN. Sau đó chạy lại tools\\download_data.bat.")
@@ -157,11 +157,12 @@ def upload(root: Path = ROOT, yes: bool = False) -> None:
     missing = [p for p in ("data/exports/castle_dataset.jsonl", "data/exports/search_index/images.json") if not (root / p).exists()]
     if missing:
         sys.exit(f"Thiếu {missing}: chưa đủ dữ liệu để đẩy.")
+    print("Đang gom dữ liệu thành file zip, có thể mất vài phút. Chưa đẩy gì, sẽ hỏi lại trước khi đẩy.", flush=True)
     pack_archives(root)
     files = files_to_upload(root)
     archives = [rel for rel, _ in files if rel.endswith(".zip")]
     print(f"Sẽ đẩy {len(files)} file ({sum(size for _, size in files) / 1e9:.2f} GB), trong đó {len(archives)} file zip: {archives}")
-    if not yes and input(f"Đẩy lên {REPO} (riêng tư)? Gõ yes để tiếp tục: ").strip().lower() != "yes":
+    if not yes and input(f"Đẩy lên {REPO} (công khai, ai cũng xem được)? Gõ yes để tiếp tục: ").strip().lower() != "yes":
         sys.exit("Đã huỷ, không đẩy gì.")
     api.create_repo(REPO, repo_type="dataset", private=True, exist_ok=True)
     api.upload_folder(repo_id=REPO, repo_type="dataset", folder_path=root, allow_patterns=patterns(with_images=True),

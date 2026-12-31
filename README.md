@@ -238,6 +238,9 @@ Kết quả được chấm theo đúng ID ảnh. Mỗi câu chỉ có một đ�
 nạp model. Thêm `--parser slm` hoặc `--parser openai` để đo với Qwen 4B hoặc OpenAI, sau khi chuẩn bị như mục
 [Chọn cách tách đề](#chọn-cách-tách-đề). OpenAI có tính phí.
 
+Kết quả từng câu của `v1`, `v2` và `v3` nằm trong [`ket-qua-3-phien-ban/`](ket-qua-3-phien-ban/). Ở đó `v3` tách đề bằng GPT-6 nên
+điểm khác với `v3` tách đề theo luật (Hit@20 .5917 so với .6333; MRR@20 .3424 so với .3268).
+
 ### 4. Demo
 
 ```powershell
@@ -264,6 +267,7 @@ $env:ARIES_QUERY_PARSER = "rule"; .venv\Scripts\python.exe retrieval\web_app.py
 ## Cấu trúc
 
 ```
+ket-qua-3-phien-ban/     kết quả chạy 120 câu của v1, v2, v3 (v3 tách đề bằng GPT-6), kèm log từng câu
 notebooks/               mã nguồn 11 notebook đã chạy trên Kaggle, xem notebooks/README.md
 labeling/                HỆ THỐNG GÁN NHÃN: sinh dữ liệu cho truy vấn
   config.yaml              đường dẫn, ngưỡng, model (đường dẫn tính từ labeling/; dữ liệu ở ../data)
